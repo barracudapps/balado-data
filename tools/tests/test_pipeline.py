@@ -151,6 +151,11 @@ class CountryDedupTest(unittest.TestCase):
                 rec("osm", "a2", "Fensterdall Zone B", 49.8016, 6.30, cat="nature")]
         self.assertEqual(len(dedup.group(recs)[0]), 2)
 
+    def test_fr_cardinal_suffixes_apart(self):
+        recs = [rec("osm", "a1", "Casemate de Jalaumont Est", 49.5, 5.4, cat="ruins"),
+                rec("osm", "a2", "Casemate de Jalaumont Ouest", 49.5028, 5.4, cat="ruins")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
     def test_lu_viewpoint_inside_reserve_apart(self):
         recs = [rec("osm", "n1", "Giele Botter", 49.53, 5.93, cat="viewpoint"),
                 rec("lft", "7860", "Réserve naturelle Prënzebierg - Giele Botter", 49.5342, 5.93, cat="nature")]
@@ -178,6 +183,24 @@ class CountryDedupTest(unittest.TestCase):
         recs = [rec("dt", "u1", "Treix", 48.10, 5.10, cat="heritage"),
                 rec("dt", "u2", "Lavoir de Treix", 48.1005, 5.1003, cat="heritage")]
         self.assertEqual(len(dedup.group(recs)[0]), 2)  # 65 m : nom d'un seul mot trop loin
+
+    def test_de_playground_named_after_park_apart(self):
+        recs = [rec("osm", "n1", "Schillerpark", 49.23, 7.0, cat="playground"),
+                rec("wd", "Q97011953", "Schillerpark", 49.2303, 7.0, cat="park", wd="Q97011953")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+        recs = [rec("osm", "n2", "Hollerburg", 49.5, 6.6, cat="picnic"),
+                rec("wd", "Q1624805", "Hollerburg", 49.5019, 6.6, cat="castle", wd="Q1624805")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
+    def test_de_parish_garden_and_church_apart(self):
+        recs = [rec("osm", "a1", "Pfarrgarten St. Peter", 49.44, 6.64, cat="garden"),
+                rec("wd", "Q1765764", "St. Peter", 49.4403, 6.64, cat="religious", wd="Q1765764")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
+    def test_de_artwork_series_apart(self):
+        recs = [rec("osm", "n1", "Steine an der Grenze", 49.2, 7.0, cat="artwork"),
+                rec("osm", "n2", "Steine an der Grenze", 49.2006, 7.0, cat="artwork")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
 
     def test_official_sources_raise_popularity(self):
         for src in ("tvl", "dt", "lft", "rce"):

@@ -45,11 +45,13 @@ def numbers_conflict(a, b):
     return bool(na and nb and not (na & nb))
 
 
-_SUFFIX = re.compile(r"(?:^|[\s\-–(])([a-z]|i{1,3}|iv|v|vi{1,3})\)?$")
+_SUFFIX = re.compile(r"(?:^|[\s\-–(])([a-z]|i{1,3}|iv|v|vi{1,3}|nord|sud|est|ouest|north|south|east|west|noord|zuid|"
+                     r"oost|süd|ost|nord-est|nord-ouest|sud-est|sud-ouest)\)?$")
 
 
 def suffix_conflict(a, b):
-    """« Fensterdall Zone A » et « Zone B », « Fort II » et « Fort III » : suffixes d'une lettre ou romains différents."""
+    """« Fensterdall Zone A » et « Zone B », « Fort II » et « Fort III », « Casemate Est » et « Ouest » : suffixes
+    d'une lettre, romains ou cardinaux différents."""
     def sfx(rec):
         out = set()
         for x in all_names(rec):
@@ -66,6 +68,13 @@ def suffix_conflict(a, b):
 GENERIC = set("""aire jeux|aire pique nique|ouvrage|parc|jardin|eglise|chapelle|calvaire|lavoir|fontaine|croix|monument morts|
 point vue|belvedere|kerk|kapel|speeltuin|speelplaats|molen|kirche|kapelle|spielplatz|aussichtspunkt|denkmal|
 playground|park|church|chapel|viewpoint|memorial|museum|musee|chateau|kasteel|schloss|burg""".replace("\n", "").split("|"))
+
+
+# Catégories « satellites » : une aire de jeux ou de pique-nique porte souvent le nom du parc, du château ou du point de
+# vue voisin (« Schillerpark », « Hollerburg ») ; elle ne fusionne qu'avec une fiche de même catégorie.
+SOLO = {"playground", "picnic"}
+# Petits objets (œuvres, tables) : deux objets de la même source ne fusionnent qu'à 30 m au plus.
+SMALL = {"artwork", "picnic", "playground"}
 
 
 def generic_names(a, b):
@@ -139,12 +148,17 @@ def should_merge(a, b):
         return False, d, s
     if s < 0.95 and d > 250 and a["c"][0] != b["c"][0]:
         return False, d, s  # nom seulement inclus, loin, catégories différentes : point de vue dans une réserve…
-    if s < 0.95 and not compatible(a, b) and d > 60:
-        return False, d, s  # noms seulement proches et catégories sans rapport : prudence
+    ca, cb = a["c"][0], b["c"][0]
+    if (ca in SOLO or cb in SOLO) and ca != cb:
+        return False, d, s
+    if not compatible(a, b) and not ((s >= 0.95 and d <= 100) or d <= 25):
+        return False, d, s  # catégories sans rapport (jardin et église) : nom quasi identique, ou même bâtiment
     if generic_names(a, b) and d > 30:
         return False, d, s
     if s < 0.95 and single_token_names(a, b) and d > 40:
         return False, d, s  # « Eclaron » (le village) contre « église Saint-Laurent d'Éclaron »
+    if a["src"] == b["src"] and (ca in SMALL or cb in SMALL) and d > 30:
+        return False, d, s
     if a["src"] == b["src"]:
         # Deux objets OSM (ou DATAtourisme) : même famille exigée (une plaine de jeux dans un parc reste distincte), et nom identique
         # ou très proches (contrôle manuel : docs/DEDUP_AUDIT.md).
