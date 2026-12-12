@@ -1,0 +1,17 @@
+DONNÉES (dossier publié sur GitHub Pages : v1/…)
+
+La base de données Balado est dérivée d'OpenStreetMap (© OpenStreetMap contributors) et mise à disposition sous
+l'Open Database License (ODbL) 1.0 : https://opendatacommons.org/licenses/odbl/1-0/
+Les contenus individuels de la base gardent la licence de leur source :
+- OpenStreetMap : ODbL 1.0
+- Wikidata : CC0 1.0
+- Toerisme Vlaanderen : Modellicentie voor gratis hergebruik v1.0 (« Bron: Toerisme Vlaanderen »)
+- Visit.Brussels – Ville de Bruxelles : CC BY 4.0
+- Fédération Wallonie-Bruxelles – ADEPS (Points Verts) : CC BY 4.0
+Le détail par source est publié dans v1/<pays>/sources.json.
+
+CODE (dossier tools/ et workflows)
+
+Copyright (c) 2026 Barracud'Apps. Tous droits réservés.
+Le code n'est pas sous licence libre : toute copie, modification, distribution ou réutilisation est interdite sans
+autorisation écrite de Barracud'Apps. Il est public uniquement pour permettre la publication gratuite des données.
