@@ -113,7 +113,8 @@ def main(argv=None):
     if "osm" not in skip:
         t = time.time()
         log("OSM : extrait %s" % cfg["osm_extract"])
-        pbf = args.pbf or src_osm.download_extract(cfg["osm_extract"], os.path.join(args.work, "country.osm.pbf"))
+        pbf = args.pbf or src_osm.download_extract(cfg["osm_extract"], os.path.join(args.work, "country.osm.pbf"),
+                                                   cfg.get("osm_extract_fallback", []), log=log)
         step("osm_download", t)
         t = time.time()
         osm = src_osm.extract(pbf, os.path.join(args.work, "osm"))

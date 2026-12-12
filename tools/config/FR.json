@@ -32,5 +32,8 @@
   ],
   "min_places": 100000,
   "alerts": null,
-  "wd_budget_min": 200
+  "wd_budget_min": 200,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/france-latest.osm.pbf"
+  ]
 }

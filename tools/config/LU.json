@@ -26,5 +26,8 @@
   ],
   "min_places": 1000,
   "alerts": "meteolux",
-  "wd_budget_min": 30
+  "wd_budget_min": 30,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/luxembourg-latest.osm.pbf"
+  ]
 }

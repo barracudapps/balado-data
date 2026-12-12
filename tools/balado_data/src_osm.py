@@ -177,7 +177,21 @@ def _fee(t):
     return None
 
 
-def download_extract(url, dest):
+def download_extract(url, dest, fallbacks=(), log=print):
+    """Extrait du pays : serveur principal, puis miroirs (config `osm_extract_fallback`) si le premier refuse la
+    connexion (Geofabrik limite parfois les adresses des runners). Mêmes données OSM, même licence ODbL."""
+    for i, u in enumerate([url] + list(fallbacks)):
+        try:
+            return _download_one(u, dest)
+        except subprocess.CalledProcessError as e:
+            if os.path.exists(dest):
+                os.remove(dest)
+            if i == len(fallbacks):
+                raise
+            log("  extrait indisponible sur %s (%s), essai du miroir suivant" % (u, e.returncode))
+
+
+def _download_one(url, dest):
     """Télécharge l'extrait du pays s'il n'est pas déjà là (curl : reprise et suivi des redirections).
     osmium tags-filter lit l'extrait en flux (mémoire faible) mais en deux passes (objets référencés par les chemins
     retenus) : l'extrait doit donc être sur disque, et il est supprimé dès le filtrage fait (build.py)."""
