@@ -14,6 +14,7 @@ import datetime
 import json
 import os
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,6 +27,29 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def log(msg):
     print(msg, flush=True)
+
+
+def optional(name, fn, deadline_s=1800, default=None):
+    """Source officielle facultative : une erreur ou un serveur qui ne répond plus (réponse au goutte-à-goutte, que le
+    délai des sockets ne détecte pas) ne bloque pas le job jusqu'à sa limite de 6 h. Le pays est publié sans elle."""
+    box = {}
+
+    def run():
+        try:
+            box["v"] = fn()
+        except Exception as e:  # noqa: BLE001
+            box["e"] = e
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    t.join(deadline_s)
+    if t.is_alive():
+        log("  %s : pas de réponse en %d min, source ignorée pour ce run" % (name, deadline_s // 60))
+        return default
+    if "e" in box:
+        log("  %s : échec (%s), source ignorée pour ce run" % (name, box["e"]))
+        return default
+    return box["v"]
 
 
 def load_config(cc):
@@ -90,32 +114,33 @@ def main(argv=None):
         step("wikidata", t)
     if "tvl" not in skip and "tvl" in cfg["sources"]:
         log("Toerisme Vlaanderen")
-        raw.extend(src_tvl.fetch(log=log).values())
+        raw.extend(optional("tvl", lambda: src_tvl.fetch(log=log), default={}).values())
         updated["tvl"] = today
     if "vbx" not in skip and "vbx" in cfg["sources"]:
         log("visit.brussels")
-        raw.extend(src_ods.fetch_visitbrussels(log=log).values())
+        raw.extend(optional("vbx", lambda: src_ods.fetch_visitbrussels(log=log), default={}).values())
         updated["vbx"] = today
     events_raw = []
     if "adeps" not in skip and "adeps" in cfg["sources"]:
         log("Points Verts ADEPS")
-        events_raw.extend(src_ods.fetch_points_verts(log=log))
+        events_raw.extend(optional("adeps", lambda: src_ods.fetch_points_verts(log=log), default=[]))
         updated["adeps"] = today
     if "dt" not in skip and "dt" in cfg["sources"]:
         t = time.time()
         log("DATAtourisme")
-        places_dt, updated["dt"] = src_dt.fetch_places(args.work, log=log)
+        places_dt, updated["dt"] = optional("dt", lambda: src_dt.fetch_places(args.work, log=log), default=({}, None))
         raw.extend(places_dt.values())
-        evs, _ = src_dt.fetch_events(args.work, horizon_days=cfg.get("events_horizon_days", 120), log=log)
+        evs, _ = optional("dt-fma", lambda: src_dt.fetch_events(args.work, horizon_days=cfg.get("events_horizon_days", 120),
+                                                               log=log), default=([], None))
         events_raw.extend(evs)
         step("datatourisme", t)
     if "lft" not in skip and "lft" in cfg["sources"]:
         log("Luxembourg for Tourism")
-        places_lft, updated["lft"] = src_lft.fetch(args.work, log=log)
+        places_lft, updated["lft"] = optional("lft", lambda: src_lft.fetch(args.work, log=log), default=({}, None))
         raw.extend(places_lft.values())
     if "rce" not in skip and "rce" in cfg["sources"]:
         log("RCE – Musea in Nederland")
-        places_rce, updated["rce"] = src_rce.fetch(log=log)
+        places_rce, updated["rce"] = optional("rce", lambda: src_rce.fetch(log=log), default=({}, None))
         raw.extend(places_rce.values())
 
     # Fiches hors de la bbox écartées ; l'attribution fine à un seul pays se fait après la fusion (borders.py), pour
