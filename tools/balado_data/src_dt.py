@@ -14,7 +14,9 @@ import io
 import os
 import subprocess
 
-from .common import USER_AGENT, clean_text, http_json, r5
+import re
+
+from .common import USER_AGENT, clean_text, http_json, norm_name, r5
 
 DATASET_API = "https://www.data.gouv.fr/api/1/datasets/5b598be088ee387c0c353714/"
 ONTO = "https://www.datatourisme.fr/ontology/core#"
@@ -105,6 +107,15 @@ def _first(mapping, classes):
     return None
 
 
+_VILLAGE = re.compile(r"^(commune|village|ville|bourg|cité) d[eu']", re.I)
+
+
+def is_village_entry(name, city):
+    """Fiche qui décrit une commune entière (« Eclaron », « Commune de Saint-Privat ») : pas un lieu de visite."""
+    n, c = norm_name(name), norm_name(city or "")
+    return bool(_VILLAGE.match(name.strip())) or (c and n == c)
+
+
 def _name(s):
     """Nom lisible : les noms TOUT EN MAJUSCULES passent en casse de phrase (« MUSÉE DE … » -> « Musée de … »)."""
     s = clean_text(s, 150)
@@ -165,6 +176,8 @@ def fetch_places(work, log=print):
         pt = _coords(row)
         name = _name(row.get("Nom_du_POI"))
         if not pt or not name:
+            continue
+        if is_village_entry(name, _city(row.get("Code_postal_et_commune"))):
             continue
         if cat == "park" and any(w in name.lower() for w in ("jardin", "garden", "arboretum")):
             cat = "garden"

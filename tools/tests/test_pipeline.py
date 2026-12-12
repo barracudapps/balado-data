@@ -156,6 +156,28 @@ class CountryDedupTest(unittest.TestCase):
                 rec("lft", "7860", "Réserve naturelle Prënzebierg - Giele Botter", 49.5342, 5.93, cat="nature")]
         self.assertEqual(len(dedup.group(recs)[0]), 2)
 
+    def test_fr_village_entry_not_merged_with_church(self):
+        recs = [rec("wd", "Q3582264", "église Saint-Laurent d'Éclaron", 48.58, 4.87, cat="religious", wd="Q3582264"),
+                rec("dt", "u9", "Eclaron", 48.581, 4.87, cat="heritage")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+        self.assertTrue(src_dt.is_village_entry("Eclaron", "Eclaron"))
+        self.assertTrue(src_dt.is_village_entry("Commune de Saint-Privat-la-Montagne", "Saint-Privat-la-Montagne"))
+        self.assertFalse(src_dt.is_village_entry("Lavoir de Treix", "Treix"))
+
+    def test_fr_generic_names_apart(self):
+        recs = [rec("dt", "u1", "Aire de jeux", 48.0, 2.0, cat="playground"),
+                rec("dt", "u2", "Aire de jeux", 48.0017, 2.0, cat="playground")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+        recs = [rec("osm", "a1", "Ouvrage", 49.3, 6.2, cat="castle"), rec("osm", "a2", "Ouvrage", 49.3037, 6.2, cat="castle")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
+    def test_fr_place_and_fountain_apart(self):
+        # « Châtenois » (la commune, 16 m) : écarté à la lecture de DATAtourisme, avant la fusion
+        self.assertTrue(src_dt.is_village_entry("Châtenois", "Châtenois"))
+        recs = [rec("dt", "u1", "Treix", 48.10, 5.10, cat="heritage"),
+                rec("dt", "u2", "Lavoir de Treix", 48.1005, 5.1003, cat="heritage")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)  # 65 m : nom d'un seul mot trop loin
+
     def test_official_sources_raise_popularity(self):
         for src in ("tvl", "dt", "lft", "rce"):
             self.assertGreater(dedup.popularity([rec(src, "x", "x", 0, 0)]), 0.0, src)

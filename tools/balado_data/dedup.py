@@ -61,6 +61,17 @@ def suffix_conflict(a, b):
     return bool(sa and sb and not (sa & sb))
 
 
+# Noms génériques (après normalisation) : « Aire de jeux », « Ouvrage », « Lavoir »… Deux objets ainsi nommés ne
+# fusionnent que s'ils sont presque au même endroit (contrôle manuel FR, docs/DEDUP_AUDIT.md).
+GENERIC = set("""aire jeux|aire pique nique|ouvrage|parc|jardin|eglise|chapelle|calvaire|lavoir|fontaine|croix|monument morts|
+point vue|belvedere|kerk|kapel|speeltuin|speelplaats|molen|kirche|kapelle|spielplatz|aussichtspunkt|denkmal|
+playground|park|church|chapel|viewpoint|memorial|museum|musee|chateau|kasteel|schloss|burg""".replace("\n", "").split("|"))
+
+
+def generic_names(a, b):
+    return any(norm_name(x) in GENERIC for x in all_names(a) + all_names(b))
+
+
 def single_token_names(a, b):
     """Vrai si l'un des deux noms (normalisés) n'a qu'un mot : « Binche » contre « Palais de Binche »."""
     return any(len(norm_name(x).split()) <= 1 for x in all_names(a) + all_names(b))
@@ -130,8 +141,10 @@ def should_merge(a, b):
         return False, d, s  # nom seulement inclus, loin, catégories différentes : point de vue dans une réserve…
     if s < 0.95 and not compatible(a, b) and d > 60:
         return False, d, s  # noms seulement proches et catégories sans rapport : prudence
-    if s < 0.95 and single_token_names(a, b) and d > 150:
+    if generic_names(a, b) and d > 30:
         return False, d, s
+    if s < 0.95 and single_token_names(a, b) and d > 40:
+        return False, d, s  # « Eclaron » (le village) contre « église Saint-Laurent d'Éclaron »
     if a["src"] == b["src"]:
         # Deux objets OSM (ou DATAtourisme) : même famille exigée (une plaine de jeux dans un parc reste distincte), et nom identique
         # ou très proches (contrôle manuel : docs/DEDUP_AUDIT.md).
