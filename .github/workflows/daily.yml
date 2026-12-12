@@ -50,6 +50,15 @@ jobs:
       - name: Install osmium-tool
         if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      # Cache Wikidata d'un run à l'autre : une classe ou un lot en échec (API lente depuis les runners) reprend la
+      # valeur de la veille, et le budget de temps par pays (wd_budget_min) protège la limite de 6 h.
+      - name: Restore Wikidata cache
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
+        uses: actions/cache/restore@v4
+        with:
+          path: wd-cache-${{ matrix.country }}.json.gz
+          key: wd-${{ matrix.country }}-${{ github.run_id }}
+          restore-keys: wd-${{ matrix.country }}-
       - name: Build ${{ matrix.country }}
         if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
         shell: bash
@@ -57,10 +66,17 @@ jobs:
           set -o pipefail
           start=$(date +%s)
           python3 tools/build.py --country ${{ matrix.country }} --out "site-${{ matrix.country }}" \
-            --work "$RUNNER_TEMP/work" --audit "$RUNNER_TEMP/audit-${{ matrix.country }}.json" 2>&1 | tee build.log
+            --work "$RUNNER_TEMP/work" --audit "$RUNNER_TEMP/audit-${{ matrix.country }}.json" \
+            --wd-cache "wd-cache-${{ matrix.country }}.json.gz" 2>&1 | tee build.log
           echo "Durée du build ${{ matrix.country }} : $(( $(date +%s) - start )) s"
           free -m
           df -h /
+      - name: Save Wikidata cache
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
+        uses: actions/cache/save@v4
+        with:
+          path: wd-cache-${{ matrix.country }}.json.gz
+          key: wd-${{ matrix.country }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
         with:

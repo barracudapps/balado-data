@@ -4,11 +4,31 @@ nombre de liens interwikis (signal de notoriété), titre des articles Wikipédi
 Les textes Wikipédia (CC BY-SA 4.0) ne sont PAS copiés dans les données : l'app ne garde que le titre de l'article
 et récupère le résumé à la demande, avec attribution et lien (voir docs/DATA_SOURCES.md).
 WDQS : 60 s par requête, 5 requêtes parallèles par IP ; on enchaîne les requêtes une à une.
+
+Robustesse (runners GitHub, souvent ralentis par l'API Wikidata) :
+- un budget de temps par pays (`Budget`) : au-delà, plus aucune requête, on reprend le cache ;
+- un cache d'un run à l'autre (`cache`, fichier restauré par actions/cache) : résultats de chaque classe et libellés de
+  chaque entité. Une classe ou un lot en échec reprend la valeur de la veille ;
+- requêtes wbgetentities légères (sans les déclarations, sauf pour les objets liés depuis OSM).
 """
 import time
+import urllib.error
 import urllib.parse
 
 from .common import http_json, r5
+
+
+class Budget(object):
+    """Échéance commune à toute l'étape Wikidata d'un pays (None = sans limite)."""
+
+    def __init__(self, seconds=None):
+        self.end = time.time() + seconds if seconds else None
+
+    def left(self):
+        return float("inf") if self.end is None else self.end - time.time()
+
+    def over(self):
+        return self.left() <= 0
 
 WDQS = "https://query.wikidata.org/sparql"
 
@@ -83,33 +103,68 @@ SELECT ?item ?coord ?links ?img ?web WHERE {
 }
 """
 TILE_DEG = 2.0
-MAX_SPLIT = 3
+MAX_SPLIT = 2
 
 WB_API = "https://www.wikidata.org/w/api.php"
 
 
-def _enrich(items, log):
-    """Libellés, descriptions (4 langues) et titres Wikipédia, par lots de 50 (API wbgetentities)."""
+def _apply_cached(rec, c):
+    """Libellés, descriptions, titres Wikipédia et notoriété gardés au run précédent."""
+    rec["_links"] = max(rec.get("_links", 0), c.get("links", 0))
+    for key in ("n", "d", "wp"):
+        if c.get(key):
+            rec.setdefault(key, {}).update(c[key])
+    for key in ("img", "web"):
+        if c.get(key) and key not in rec:
+            rec[key] = c[key]
+
+
+def _remember(rec, ents):
+    ents[rec["sid"]] = {"links": rec.get("_links", 0), "n": {k: v for k, v in rec.get("n", {}).items() if k != "_"},
+                        "d": rec.get("d") or {}, "wp": rec.get("wp") or {}, "img": rec.get("img"), "web": rec.get("web")}
+
+
+def _enrich(items, log, budget=None, cache=None, claims=False):
+    """Libellés, descriptions (4 langues) et titres Wikipédia, par lots de 50 (API wbgetentities). Un lot en échec,
+    ou tout ce qui reste quand le budget est épuisé, reprend le cache du run précédent."""
+    budget = budget or Budget()
+    ents = cache.setdefault("entities", {}) if cache is not None else {}
     ids = sorted(items)
+    fresh, cached, missing = 0, 0, 0
+    t_start = time.time()
     for k in range(0, len(ids), 50):
         batch = ids[k:k + 50]
-        params = {"action": "wbgetentities", "ids": "|".join(batch), "format": "json",
-                  "props": "labels|descriptions|sitelinks|claims", "languages": "|".join(LANGS), "maxlag": "5"}
         res = {}
-        for attempt in range(5):
-            try:
-                res = http_json(WB_API, params=params)
-            except Exception as e:  # un lot en échec n'arrête pas le pipeline (fiches gardées, sans libellés)
-                log("  wikidata : lot %d en échec (%s)" % (k // 50, e))
+        if not budget.over():
+            props = "labels|descriptions|sitelinks" + ("|claims" if claims else "")
+            params = {"action": "wbgetentities", "ids": "|".join(batch), "format": "json", "props": props,
+                      "languages": "|".join(LANGS + ("mul",)), "maxlag": "5"}
+            if not claims:
+                # objets des requêtes par classe : leur nombre de liens vient déjà de WDQS (wikibase:sitelinks)
+                params["sitefilter"] = "|".join(l + "wiki" for l in LANGS)
+            for attempt in range(6):
+                try:
+                    res = http_json(WB_API, params=params, timeout=60, retries=3)
+                except Exception as e:  # lot en échec : cache de la veille
+                    log("  wikidata : lot %d en échec (%s)" % (k // 50, e))
+                    res = {}
+                    break
+                if (res.get("error") or {}).get("code") != "maxlag":
+                    break
                 res = {}
-                break
-            if (res.get("error") or {}).get("code") != "maxlag":
-                break
-            time.sleep(5 * (attempt + 1))  # serveurs en retard : on patiente, comme demandé par l'API
-        for qid, ent in (res.get("entities") or {}).items():
+                time.sleep(min(60, 5 * (attempt + 1)))  # serveurs en retard : on patiente, comme demandé par l'API
+        got = res.get("entities") or {}
+        for qid in batch:
+            if qid not in got and qid in ents:
+                _apply_cached(items[qid], ents[qid])
+                cached += 1
+            elif qid not in got:
+                missing += 1
+        for qid, ent in got.items():
             rec = items.get(qid)
             if not rec:
                 continue
+            fresh += 1
             links = ent.get("sitelinks") or {}
             rec["_links"] = max(rec.get("_links", 0), len(links))
             claims = ent.get("claims") or {}
@@ -133,10 +188,16 @@ def _enrich(items, log):
                 sl = links.get(lang + "wiki")
                 if sl:
                     rec.setdefault("wp", {})[lang] = sl["title"]
-        time.sleep(0.3)
+            mul = (ent.get("labels") or {}).get("mul")
+            if mul and not rec["n"]:
+                rec["n"]["_"] = mul["value"]  # libellé « toutes langues » quand aucune des 4 langues n'existe
+            _remember(rec, ents)
+        if not budget.over():
+            time.sleep(0.3)
         if k and k % 5000 == 0:
-            log("  wikidata : %d / %d entités" % (k, len(ids)))
-    log("  wikidata : libellés de %d entités" % len(ids))
+            log("  wikidata : %d / %d entités (%.0f s)" % (k, len(ids), time.time() - t_start))
+    log("  wikidata : libellés de %d entités : %d à jour, %d du cache, %d sans libellé%s"
+        % (len(ids), fresh, cached, missing, " (budget épuisé)" if budget.over() else ""))
 
 
 def _parse_point(wkt):
@@ -148,8 +209,16 @@ def _parse_point(wkt):
 
 
 def _sparql(q):
-    return http_json(WDQS, data={"query": q}, headers={"Accept": "application/sparql-results+json"},
-                     timeout=90, retries=1)["results"]["bindings"]
+    """Une requête WDQS : 429 respecté (Retry-After, 3 fois au plus) ; un délai dépassé (500) n'est pas répété."""
+    for attempt in range(4):
+        try:
+            return http_json(WDQS, data={"query": q}, headers={"Accept": "application/sparql-results+json"},
+                             timeout=90, retries=0)["results"]["bindings"]
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or attempt == 3:
+                raise
+            wait = e.headers.get("Retry-After")
+            time.sleep(min(300, int(wait)) if wait and wait.isdigit() else 30 * (attempt + 1))
 
 
 def _tiles(bbox, size):
@@ -165,8 +234,9 @@ def _tiles(bbox, size):
     return out
 
 
-def _class_bindings(cls, country_qid, bbox, log, tiled=False):
+def _class_bindings(cls, country_qid, bbox, log, tiled=False, budget=None):
     """Résultats d'une classe : requête nationale, puis tuiles (redécoupées en 4) si elle échoue."""
+    budget = budget or Budget()
     if not tiled:
         try:
             return _sparql(QUERY % {"cls": cls, "country": country_qid}), 0
@@ -175,6 +245,9 @@ def _class_bindings(cls, country_qid, bbox, log, tiled=False):
     out, failed = [], 0
     todo = [(t, 0) for t in _tiles(bbox, TILE_DEG)]
     while todo:
+        if budget.over():
+            failed += len(todo)
+            break
         (s, w, n, e), depth = todo.pop(0)
         try:
             out.extend(_sparql(BOX_QUERY % {"cls": cls, "country": country_qid, "s": s, "w": w, "n": n, "e": e}))
@@ -190,16 +263,33 @@ def _class_bindings(cls, country_qid, bbox, log, tiled=False):
     return out, failed
 
 
-def fetch(country_qid, bbox, log=print, tiled_classes=()):
+def _slim(bindings):
+    """Résultats WDQS réduits à l'essentiel (cache compact)."""
+    return [{k: {"value": v["value"]} for k, v in b.items()} for b in bindings]
+
+
+def fetch(country_qid, bbox, log=print, tiled_classes=(), budget=None, cache=None):
     """Renvoie {qid: fiche brute}. Une fiche peut cumuler plusieurs catégories (classes multiples).
-    `tiled_classes` : classes connues pour dépasser le délai au niveau national (découpées d'emblée)."""
+    `tiled_classes` : classes connues pour dépasser le délai au niveau national (découpées d'emblée).
+    `budget` : Budget commun ; `cache` : dict du run précédent, mis à jour (classes et entités)."""
+    budget = budget or Budget()
+    classes_cache = cache.setdefault("classes", {}) if cache is not None else {}
     items = {}
     for cls, cat in CLASSES:
         t0 = time.time()
-        try:
-            bindings, failed = _class_bindings(cls, country_qid, bbox, log, tiled=cls in tiled_classes)
-        except Exception as e:  # une classe en échec n'arrête pas le pipeline
-            log("  wikidata %s (%s) : échec %s" % (cls, cat, e))
+        bindings, failed = None, 0
+        if not budget.over():
+            try:
+                bindings, failed = _class_bindings(cls, country_qid, bbox, log, tiled=cls in tiled_classes,
+                                                   budget=budget)
+            except Exception as e:  # une classe en échec n'arrête pas le pipeline
+                log("  wikidata %s (%s) : échec %s" % (cls, cat, e))
+        if bindings is not None and not failed:
+            classes_cache[cls] = _slim(bindings)
+        elif cls in classes_cache:
+            log("  wikidata %s (%s) : résultats du run précédent repris" % (cls, cat))
+            bindings = classes_cache[cls]
+        if bindings is None:
             continue
         n = 0
         for b in bindings:
@@ -227,8 +317,9 @@ def fetch(country_qid, bbox, log=print, tiled_classes=()):
                 rec["web"] = b["web"]["value"]
         log("  wikidata %s %-11s +%d (%.1f s%s)" % (cls, cat, n, time.time() - t0,
                                                    ", %d tuiles perdues" % failed if failed else ""))
-        time.sleep(1.0)
-    _enrich(items, log)
+        if not budget.over():
+            time.sleep(1.0)
+    _enrich(items, log, budget=budget, cache=cache)
     for rec in items.values():
         rec["c"].sort(key=lambda c: CAT_PRIORITY.index(c) if c in CAT_PRIORITY else 99)
     return items
@@ -240,7 +331,7 @@ CAT_PRIORITY = ["zoo", "aquarium", "theme_park", "water_park", "castle", "religi
                 "cinema", "gallery", "museum", "memorial", "heritage", "attraction"]
 
 
-def fetch_linked(osm_recs, known, log=print):
+def fetch_linked(osm_recs, known, log=print, budget=None, cache=None):
     """Fiches Wikidata des objets OSM portant wikidata=Q… absents des requêtes par classe : notoriété (sitelinks),
     libellés, descriptions, titres Wikipédia. Catégorie et position reprises de l'objet OSM."""
     items = {}
@@ -251,5 +342,6 @@ def fetch_linked(osm_recs, known, log=print):
         items[q] = {"src": "wd", "sid": q, "wd": q, "n": {}, "c": list(r["c"]), "lat": r["lat"], "lon": r["lon"],
                     "_links": 0}
     if items:
-        _enrich(items, log)
+        # déclarations demandées ici seulement : image et site des objets hors requêtes par classe
+        _enrich(items, log, budget=budget, cache=cache, claims=True)
     return items

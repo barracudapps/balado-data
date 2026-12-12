@@ -31,5 +31,6 @@
     "Q22698"
   ],
   "min_places": 100000,
-  "alerts": null
+  "alerts": null,
+  "wd_budget_min": 200
 }

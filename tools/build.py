@@ -10,6 +10,7 @@ Python 3.9 compatible. Dépendance externe : osmium-tool (brew install osmium-to
 """
 import argparse
 import collections
+import gzip
 import datetime
 import json
 import os
@@ -52,6 +53,25 @@ def optional(name, fn, deadline_s=1800, default=None):
     return box["v"]
 
 
+def load_cache(path):
+    """Cache Wikidata du run précédent (JSON gzip, restauré par actions/cache), ou vide."""
+    if path and os.path.exists(path):
+        try:
+            with gzip.open(path, "rt", encoding="utf-8") as f:
+                c = json.load(f)
+            log("  cache Wikidata : %d classes, %d entités" % (len(c.get("classes", {})), len(c.get("entities", {}))))
+            return c
+        except (OSError, ValueError) as e:
+            log("  cache Wikidata illisible (%s)" % e)
+    return {"classes": {}, "entities": {}}
+
+
+def save_cache(path, cache):
+    if path:
+        with gzip.open(path, "wt", encoding="utf-8") as f:
+            json.dump(cache, f, separators=(",", ":"))
+
+
 def load_config(cc):
     with open(os.path.join(HERE, "config", cc + ".json"), encoding="utf-8") as f:
         return json.load(f)
@@ -67,6 +87,7 @@ def main(argv=None):
     ap.add_argument("--audit", help="écrit le journal des fusions (JSON) pour vérification manuelle")
     ap.add_argument("--min-places", type=int, default=None, help="échoue si moins de fiches (garde-fou CI ; "
                     "par défaut min_places du fichier de config)")
+    ap.add_argument("--wd-cache", help="cache Wikidata d'un run à l'autre (.json.gz, lu puis réécrit)")
     ap.add_argument("--bbox", help="minLat,minLon,maxLat,maxLon : échantillon régional (test local, avec --pbf)")
     ap.add_argument("--keep-pbf", action="store_true", help="garde l'extrait OSM téléchargé (tests locaux)")
     args = ap.parse_args(argv)
@@ -105,9 +126,14 @@ def main(argv=None):
     if "wd" not in skip:
         t = time.time()
         log("Wikidata")
-        wd = src_wikidata.fetch(cfg["wikidata"], cfg["bbox"], log=log, tiled_classes=cfg.get("wd_tiled", []))
+        budget = src_wikidata.Budget(cfg.get("wd_budget_min", 120) * 60)
+        wd_cache = load_cache(args.wd_cache)
+        wd = src_wikidata.fetch(cfg["wikidata"], cfg["bbox"], log=log, tiled_classes=cfg.get("wd_tiled", []),
+                                budget=budget, cache=wd_cache)
         raw.extend(wd.values())
-        linked = src_wikidata.fetch_linked([r for r in raw if r["src"] == "osm"], wd, log=log)
+        linked = src_wikidata.fetch_linked([r for r in raw if r["src"] == "osm"], wd, log=log, budget=budget,
+                                           cache=wd_cache)
+        save_cache(args.wd_cache, wd_cache)
         log("  wikidata liés depuis OSM : %d" % len(linked))
         raw.extend(linked.values())
         updated["wd"] = today

@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from balado_data import borders, dedup, publish, src_dt, src_lft, src_osm  # noqa: E402
+from balado_data import borders, dedup, publish, src_dt, src_lft, src_osm, src_wikidata  # noqa: E402
 from balado_data.common import name_similarity, norm_name  # noqa: E402
 from balado_data.taxonomy import CATEGORIES, tier_for  # noqa: E402
 
@@ -247,6 +247,27 @@ class SourceParsingTest(unittest.TestCase):
         self.assertEqual(src_lft._cat("various1", "Minigolf Clervaux"), "minigolf")
         self.assertIsNone(src_lft._cat("hotel", "x"))
         self.assertIsNone(src_lft._cat("hiking", "x"))
+
+
+class WikidataCacheTest(unittest.TestCase):
+    def test_budget_over_uses_previous_run(self):
+        items = {"Q1": {"src": "wd", "sid": "Q1", "wd": "Q1", "n": {}, "c": ["castle"], "lat": 50.0, "lon": 4.0}}
+        cache = {"entities": {"Q1": {"links": 12, "n": {"fr": "Château", "nl": "Kasteel"}, "d": {"fr": "château fort"},
+                                     "wp": {"fr": "Château"}, "img": "x.jpg", "web": None}}}
+        src_wikidata._enrich(items, lambda m: None, budget=src_wikidata.Budget(-1), cache=cache)
+        r = items["Q1"]
+        self.assertEqual(r["n"]["nl"], "Kasteel")
+        self.assertEqual(r["_links"], 12)
+        self.assertEqual(r["img"], "x.jpg")
+
+    def test_class_failure_uses_previous_run(self):
+        cache = {"classes": {cls: [] for cls, _ in src_wikidata.CLASSES}, "entities": {}}
+        cache["classes"]["Q33506"] = [{"item": {"value": "http://www.wikidata.org/entity/Q9"},
+                                       "coord": {"value": "Point(4.35 50.85)"}, "links": {"value": "3"}}]
+        out = src_wikidata.fetch("Q31", [49.5, 2.5, 51.5, 6.4], log=lambda m: None,
+                                 budget=src_wikidata.Budget(-1), cache=cache)
+        self.assertIn("Q9", out)
+        self.assertEqual(out["Q9"]["c"], ["museum"])
 
 
 class TaxonomyTest(unittest.TestCase):

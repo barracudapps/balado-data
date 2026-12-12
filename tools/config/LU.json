@@ -25,5 +25,6 @@
     "lft"
   ],
   "min_places": 1000,
-  "alerts": "meteolux"
+  "alerts": "meteolux",
+  "wd_budget_min": 30
 }

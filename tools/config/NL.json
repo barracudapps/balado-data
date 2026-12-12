@@ -25,5 +25,6 @@
     "rce"
   ],
   "min_places": 20000,
-  "alerts": null
+  "alerts": null,
+  "wd_budget_min": 90
 }

@@ -27,5 +27,6 @@
     "adeps"
   ],
   "min_places": 20000,
-  "alerts": "irm"
+  "alerts": "irm",
+  "wd_budget_min": 90
 }
