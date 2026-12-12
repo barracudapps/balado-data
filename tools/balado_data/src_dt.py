@@ -113,7 +113,8 @@ _VILLAGE = re.compile(r"^(commune|village|ville|bourg|cité) d[eu']", re.I)
 def is_village_entry(name, city):
     """Fiche qui décrit une commune entière (« Eclaron », « Commune de Saint-Privat ») : pas un lieu de visite."""
     n, c = norm_name(name), norm_name(city or "")
-    return bool(_VILLAGE.match(name.strip())) or (c and n == c)
+    # « Andelot » dans la commune « Andelot-Blancheville » : nom de village seul
+    return bool(_VILLAGE.match(name.strip())) or bool(c and (n == c or (" " not in n and c.startswith(n + " "))))
 
 
 def _name(s):

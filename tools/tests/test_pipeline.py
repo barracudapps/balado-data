@@ -163,6 +163,7 @@ class CountryDedupTest(unittest.TestCase):
         self.assertTrue(src_dt.is_village_entry("Eclaron", "Eclaron"))
         self.assertTrue(src_dt.is_village_entry("Commune de Saint-Privat-la-Montagne", "Saint-Privat-la-Montagne"))
         self.assertFalse(src_dt.is_village_entry("Lavoir de Treix", "Treix"))
+        self.assertTrue(src_dt.is_village_entry("Andelot", "Andelot-Blancheville"))
 
     def test_fr_generic_names_apart(self):
         recs = [rec("dt", "u1", "Aire de jeux", 48.0, 2.0, cat="playground"),
