@@ -7,7 +7,7 @@ import json
 import os
 import subprocess
 
-from .common import USER_AGENT, clean_text, r5
+from .common import CURL_SAFE, USER_AGENT, clean_text, r5
 
 # Filtre osmium (large) ; la sélection fine se fait dans classify().
 OSMIUM_FILTERS = [
@@ -183,7 +183,7 @@ def download_extract(url, dest):
     retenus) : l'extrait doit donc être sur disque, et il est supprimé dès le filtrage fait (build.py)."""
     if os.path.exists(dest) and os.path.getsize(dest) > 1000000:
         return dest
-    subprocess.check_call(["curl", "-sSfL", "-A", USER_AGENT, "-o", dest, url])
+    subprocess.check_call(["curl", "-sSfL", "-A", USER_AGENT] + CURL_SAFE + ["-o", dest, url])
     return dest
 
 

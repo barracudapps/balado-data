@@ -10,7 +10,7 @@ import os
 import sqlite3
 import subprocess
 
-from .common import USER_AGENT, clean_text, http_json, r5
+from .common import CURL_SAFE, USER_AGENT, clean_text, http_json, r5
 
 DATASET_API = "https://data.public.lu/api/1/datasets/67d056bf170ef1d77ac71f90/"
 
@@ -36,7 +36,7 @@ def _download(dest):
     if not res:
         raise RuntimeError("GeoPackage LFT introuvable")
     if not (os.path.exists(dest) and os.path.getsize(dest) > 1000):
-        subprocess.check_call(["curl", "-sSfL", "-A", USER_AGENT, "-o", dest, res[0]["url"]])
+        subprocess.check_call(["curl", "-sSfL", "-A", USER_AGENT] + CURL_SAFE + ["-o", dest, res[0]["url"]])
     return dest, (res[0].get("last_modified") or "")[:10]
 
 

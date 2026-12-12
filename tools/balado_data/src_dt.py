@@ -16,7 +16,7 @@ import subprocess
 
 import re
 
-from .common import USER_AGENT, clean_text, http_json, norm_name, r5
+from .common import CURL_SAFE, USER_AGENT, clean_text, http_json, norm_name, r5
 
 DATASET_API = "https://www.data.gouv.fr/api/1/datasets/5b598be088ee387c0c353714/"
 ONTO = "https://www.datatourisme.fr/ontology/core#"
@@ -92,7 +92,7 @@ def _resource_url(title):
 def _download(title, dest):
     url, updated = _resource_url(title)
     if not (os.path.exists(dest) and os.path.getsize(dest) > 1000):
-        subprocess.check_call(["curl", "-sSfL", "-A", USER_AGENT, "-o", dest, url])
+        subprocess.check_call(["curl", "-sSfL", "-A", USER_AGENT] + CURL_SAFE + ["-o", dest, url])
     return dest, updated
 
 
