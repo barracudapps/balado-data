@@ -20,8 +20,8 @@ USER_AGENT = "BaladoDataBot/1.0 (+https://github.com/barracudapps/balado-data)"
 
 # Téléchargements par curl : reprises, et abandon d'un transfert bloqué (moins de 10 ko/s pendant 2 min) plutôt
 # qu'une attente jusqu'à la limite de 6 h du job.
-CURL_SAFE = ["--retry", "3", "--retry-delay", "30", "--connect-timeout", "60", "--speed-limit", "10000",
-             "--speed-time", "120"]
+CURL_SAFE = ["--retry", "5", "--retry-delay", "60", "--retry-connrefused", "--connect-timeout", "60",
+             "--speed-limit", "10000", "--speed-time", "120"]
 
 # Cache disque facultatif (développement local) : BALADO_HTTP_CACHE=/chemin
 _CACHE_DIR = os.environ.get("BALADO_HTTP_CACHE")

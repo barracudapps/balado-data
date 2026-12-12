@@ -17,7 +17,7 @@
     51.1,
     10.4
   ],
-  "osm_extract": "https://download.geofabrik.de/europe/germany/germany-latest.osm.pbf",
+  "osm_extract": "https://ftp.gwdg.de/pub/misc/openstreetmap/download.geofabrik.de/germany-latest.osm.pbf",
   "zone_size_deg": 0.25,
   "sources": [
     "osm",
@@ -31,5 +31,9 @@
   ],
   "min_places": 100000,
   "alerts": "dwd",
-  "wd_budget_min": 200
+  "wd_budget_min": 200,
+  "osm_extract_fallback": [
+    "https://download.geofabrik.de/europe/germany/germany-latest.osm.pbf",
+    "https://download.openstreetmap.fr/extracts/europe/germany-latest.osm.pbf"
+  ]
 }

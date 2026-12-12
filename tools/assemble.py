@@ -53,6 +53,12 @@ def mirror_remote(remote, cc, dest):
             os.makedirs(os.path.join(dest, kind), exist_ok=True)
             with open(os.path.join(dest, kind, z["id"] + ".json.gz"), "wb") as f:
                 f.write(data)
+    for name, x in sorted((man.get("extras") or {}).items()):
+        data = _get(base + x["path"])
+        if hashlib.sha256(data).hexdigest() != x["sha256"]:
+            raise SystemExit("empreinte fausse pour %s %s" % (cc, name))
+        with open(os.path.join(dest, x["path"]), "wb") as f:
+            f.write(data)
     with open(os.path.join(dest, "sources.json"), "wb") as f:
         f.write(_get(base + "sources.json"))
     with open(os.path.join(dest, "manifest.json"), "wb") as f:

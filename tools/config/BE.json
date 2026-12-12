@@ -28,5 +28,8 @@
   ],
   "min_places": 20000,
   "alerts": "irm",
-  "wd_budget_min": 90
+  "wd_budget_min": 90,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/belgium-latest.osm.pbf"
+  ]
 }
