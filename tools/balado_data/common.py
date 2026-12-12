@@ -3,6 +3,7 @@
 Compatible Python 3.9 (Python système du Mac et des runners GitHub).
 """
 import gzip
+import http.client
 import hashlib
 import json
 import math
@@ -57,7 +58,8 @@ def http_get(url, params=None, headers=None, timeout=180, retries=4, data=None):
                 delay *= 2
                 continue
             raise
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, OSError, http.client.HTTPException):
+            # coupure réseau, délai dépassé (socket.timeout n'hérite pas de TimeoutError en Python 3.9)…
             if attempt < retries:
                 time.sleep(delay)
                 delay *= 2

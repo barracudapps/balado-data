@@ -95,8 +95,14 @@ def _enrich(items, log):
         batch = ids[k:k + 50]
         params = {"action": "wbgetentities", "ids": "|".join(batch), "format": "json",
                   "props": "labels|descriptions|sitelinks|claims", "languages": "|".join(LANGS), "maxlag": "5"}
+        res = {}
         for attempt in range(5):
-            res = http_json(WB_API, params=params)
+            try:
+                res = http_json(WB_API, params=params)
+            except Exception as e:  # un lot en échec n'arrête pas le pipeline (fiches gardées, sans libellés)
+                log("  wikidata : lot %d en échec (%s)" % (k // 50, e))
+                res = {}
+                break
             if (res.get("error") or {}).get("code") != "maxlag":
                 break
             time.sleep(5 * (attempt + 1))  # serveurs en retard : on patiente, comme demandé par l'API
@@ -128,6 +134,8 @@ def _enrich(items, log):
                 if sl:
                     rec.setdefault("wp", {})[lang] = sl["title"]
         time.sleep(0.3)
+        if k and k % 5000 == 0:
+            log("  wikidata : %d / %d entités" % (k, len(ids)))
     log("  wikidata : libellés de %d entités" % len(ids))
 
 
