@@ -16,11 +16,11 @@ import json
 import os
 import shutil
 import sys
-import urllib.request
+import urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from balado_data.common import USER_AGENT, write_json  # noqa: E402
+from balado_data.common import http_get, write_json  # noqa: E402
 from balado_data.publish import FORMAT_VERSION, countries_document  # noqa: E402
 from balado_data.taxonomy import categories_document  # noqa: E402
 
@@ -33,9 +33,8 @@ def log(msg):
 
 
 def _get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=120) as r:
-        return r.read()
+    # reprises sur 429/5xx et coupures réseau (common.http_get) ; sans cache disque
+    return http_get(url, timeout=120, retries=5)
 
 
 def mirror_remote(remote, cc, dest):
@@ -97,12 +96,17 @@ def main(argv=None):
             try:
                 manifests[cc] = mirror_remote(args.remote, cc, dest)
                 report[cc] = "version en ligne conservée (%s)" % manifests[cc].get("version")
-            except Exception as e:  # pays jamais publié et job en échec : absent cette fois
-                log("%s : ni sortie du job ni version en ligne (%s), pays omis" % (cc, e))
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise SystemExit("%s : copie de la version en ligne impossible (%s) : publication annulée" % (cc, e))
+                # pays jamais publié et job en échec : absent cette fois
+                log("%s : ni sortie du job ni version en ligne, pays omis" % cc)
                 if os.path.exists(dest):
                     shutil.rmtree(dest)
                 report[cc] = "absent"
                 continue
+            except Exception as e:  # coupure réseau : ne jamais publier un site amputé d'un pays
+                raise SystemExit("%s : copie de la version en ligne impossible (%s) : publication annulée" % (cc, e))
         cfgs.append(cfg)
     write_json(os.path.join(base, "countries.json"), countries_document(cfgs, manifests))
     write_json(os.path.join(base, "categories.json"), categories_document())
