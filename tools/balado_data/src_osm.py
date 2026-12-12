@@ -178,7 +178,9 @@ def _fee(t):
 
 
 def download_extract(url, dest):
-    """Télécharge l'extrait du pays s'il n'est pas déjà là (curl : reprise et suivi des redirections)."""
+    """Télécharge l'extrait du pays s'il n'est pas déjà là (curl : reprise et suivi des redirections).
+    osmium tags-filter lit l'extrait en flux (mémoire faible) mais en deux passes (objets référencés par les chemins
+    retenus) : l'extrait doit donc être sur disque, et il est supprimé dès le filtrage fait (build.py)."""
     if os.path.exists(dest) and os.path.getsize(dest) > 1000000:
         return dest
     subprocess.check_call(["curl", "-sSfL", "-A", USER_AGENT, "-o", dest, url])
@@ -193,6 +195,7 @@ def extract(pbf_path, work_dir):
     subprocess.check_call(["osmium", "tags-filter", "--overwrite", "-o", filtered, pbf_path] + OSMIUM_FILTERS)
     subprocess.check_call(["osmium", "export", "--overwrite", "-f", "geojsonseq", "-o", seq,
                            "--add-unique-id=type_id", "--geometry-types=point,linestring,polygon", filtered])
+    os.remove(filtered)
     out = []
     with open(seq, "r", encoding="utf-8") as f:
         for line in f:
@@ -244,6 +247,7 @@ def extract(pbf_path, work_dir):
             rec["_area"] = 1 if feat["geometry"]["type"] != "Point" else 0
             rec["_tags"] = len(t)
             out.append(rec)
+    os.remove(seq)
     # osmium exporte un chemin fermé deux fois : ligne (w<id>) et surface (a<2*id>). On garde la surface.
     areas = set(r["sid"] for r in out if r["sid"].startswith("a"))
     out = [r for r in out if not (r["sid"].startswith("w") and "a%d" % (2 * int(r["sid"][1:])) in areas)]

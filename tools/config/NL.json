@@ -1,0 +1,29 @@
+{
+  "country": "NL",
+  "wikidata": "Q55",
+  "name": {
+    "fr": "Pays-Bas",
+    "nl": "Nederland",
+    "en": "Netherlands",
+    "de": "Niederlande"
+  },
+  "bbox": [
+    50.75,
+    3.35,
+    53.56,
+    7.23
+  ],
+  "center": [
+    52.2,
+    5.3
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/netherlands/netherlands-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd",
+    "rce"
+  ],
+  "min_places": 20000,
+  "alerts": null
+}

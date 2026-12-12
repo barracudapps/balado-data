@@ -67,6 +67,24 @@ SELECT ?item ?coord ?links ?img ?web WHERE {
 }
 """
 
+# Même requête restreinte à un rectangle (service wikibase:box) : pour les grands pays (France, Allemagne), une classe
+# trop fournie (églises…) dépasse les 60 s de WDQS ; on la découpe alors en tuiles, redécoupées en 4 si besoin.
+BOX_QUERY = """
+SELECT ?item ?coord ?links ?img ?web WHERE {
+  SERVICE wikibase:box { ?item wdt:P625 ?coord .
+    bd:serviceParam wikibase:cornerSouthWest "Point(%(w).4f %(s).4f)"^^geo:wktLiteral .
+    bd:serviceParam wikibase:cornerNorthEast "Point(%(e).4f %(n).4f)"^^geo:wktLiteral . }
+  { ?item wdt:P31 wd:%(cls)s . } UNION { ?item wdt:P31/wdt:P279 wd:%(cls)s . }
+  ?item wdt:P17 wd:%(country)s ; wikibase:sitelinks ?links .
+  FILTER NOT EXISTS { ?item wdt:P576 ?dissolved . }
+  FILTER NOT EXISTS { ?item wdt:P31 wd:Q493522 . }
+  OPTIONAL { ?item wdt:P18 ?img . }
+  OPTIONAL { ?item wdt:P856 ?web . }
+}
+"""
+TILE_DEG = 2.0
+MAX_SPLIT = 3
+
 WB_API = "https://www.wikidata.org/w/api.php"
 
 
@@ -121,20 +139,62 @@ def _parse_point(wkt):
     return float(lat), float(lon)
 
 
-def fetch(country_qid, bbox, log=print):
-    """Renvoie {qid: fiche brute}. Une fiche peut cumuler plusieurs catégories (classes multiples)."""
+def _sparql(q):
+    return http_json(WDQS, data={"query": q}, headers={"Accept": "application/sparql-results+json"},
+                     timeout=90, retries=1)["results"]["bindings"]
+
+
+def _tiles(bbox, size):
+    s, w, n, e = bbox
+    out = []
+    y = s
+    while y < n:
+        x = w
+        while x < e:
+            out.append((y, x, min(n, y + size), min(e, x + size)))
+            x += size
+        y += size
+    return out
+
+
+def _class_bindings(cls, country_qid, bbox, log, tiled=False):
+    """Résultats d'une classe : requête nationale, puis tuiles (redécoupées en 4) si elle échoue."""
+    if not tiled:
+        try:
+            return _sparql(QUERY % {"cls": cls, "country": country_qid}), 0
+        except Exception as e:  # délai dépassé (500) : découpage
+            log("  wikidata %s : requête nationale en échec (%s), découpage en tuiles" % (cls, e))
+    out, failed = [], 0
+    todo = [(t, 0) for t in _tiles(bbox, TILE_DEG)]
+    while todo:
+        (s, w, n, e), depth = todo.pop(0)
+        try:
+            out.extend(_sparql(BOX_QUERY % {"cls": cls, "country": country_qid, "s": s, "w": w, "n": n, "e": e}))
+        except Exception as ex:
+            if depth >= MAX_SPLIT:
+                failed += 1
+                log("  wikidata %s : tuile %.2f,%.2f abandonnée (%s)" % (cls, s, w, ex))
+                continue
+            my, mx = (s + n) / 2, (w + e) / 2
+            todo.extend([((s, w, my, mx), depth + 1), ((s, mx, my, e), depth + 1),
+                         ((my, w, n, mx), depth + 1), ((my, mx, n, e), depth + 1)])
+        time.sleep(1.0)
+    return out, failed
+
+
+def fetch(country_qid, bbox, log=print, tiled_classes=()):
+    """Renvoie {qid: fiche brute}. Une fiche peut cumuler plusieurs catégories (classes multiples).
+    `tiled_classes` : classes connues pour dépasser le délai au niveau national (découpées d'emblée)."""
     items = {}
     for cls, cat in CLASSES:
-        q = QUERY % {"cls": cls, "country": country_qid}
         t0 = time.time()
         try:
-            res = http_json(WDQS, data={"query": q}, headers={"Accept": "application/sparql-results+json"},
-                            timeout=90, retries=1)
+            bindings, failed = _class_bindings(cls, country_qid, bbox, log, tiled=cls in tiled_classes)
         except Exception as e:  # une classe en échec n'arrête pas le pipeline
             log("  wikidata %s (%s) : échec %s" % (cls, cat, e))
             continue
         n = 0
-        for b in res["results"]["bindings"]:
+        for b in bindings:
             qid = b["item"]["value"].rsplit("/", 1)[1]
             pt = _parse_point(b["coord"]["value"])
             if not pt:
@@ -157,7 +217,8 @@ def fetch(country_qid, bbox, log=print):
                 rec["img"] = urllib.parse.unquote(b["img"]["value"].rsplit("/", 1)[1])
             if b.get("web") and "web" not in rec:
                 rec["web"] = b["web"]["value"]
-        log("  wikidata %s %-11s +%d (%.1f s)" % (cls, cat, n, time.time() - t0))
+        log("  wikidata %s %-11s +%d (%.1f s%s)" % (cls, cat, n, time.time() - t0,
+                                                   ", %d tuiles perdues" % failed if failed else ""))
         time.sleep(1.0)
     _enrich(items, log)
     for rec in items.values():

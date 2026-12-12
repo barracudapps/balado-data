@@ -11,8 +11,12 @@ import math
 import re
 
 from .common import haversine_m, name_similarity, norm_name
+from .sources import OFFICIAL
 
-SOURCE_PRIORITY = {"osm": 0, "tvl": 1, "wd": 2, "vbx": 3}
+SOURCE_PRIORITY = {"osm": 0, "tvl": 1, "lft": 1, "rce": 1, "dt": 2, "wd": 3, "vbx": 4}
+# Sources qui peuvent contenir le même lieu deux fois (plusieurs contributeurs ou offices de tourisme) : leurs fiches
+# fusionnent entre elles avec les règles prudentes appliquées à OSM.
+SELF_MERGE = {"osm", "dt"}
 BIG = {"park", "nature", "castle", "theme_park", "zoo", "beach", "garden", "water_park", "ruins", "cave"}
 LANGS = ("fr", "nl", "en", "de")
 
@@ -39,6 +43,22 @@ def numbers_conflict(a, b):
     na = set(_NUM.findall(" ".join(all_names(a))))
     nb = set(_NUM.findall(" ".join(all_names(b))))
     return bool(na and nb and not (na & nb))
+
+
+_SUFFIX = re.compile(r"(?:^|[\s\-–(])([a-z]|i{1,3}|iv|v|vi{1,3})\)?$")
+
+
+def suffix_conflict(a, b):
+    """« Fensterdall Zone A » et « Zone B », « Fort II » et « Fort III » : suffixes d'une lettre ou romains différents."""
+    def sfx(rec):
+        out = set()
+        for x in all_names(rec):
+            m = _SUFFIX.search(x.strip().lower())
+            if m:
+                out.add(m.group(1))
+        return out
+    sa, sb = sfx(a), sfx(b)
+    return bool(sa and sb and not (sa & sb))
 
 
 def single_token_names(a, b):
@@ -98,20 +118,22 @@ def should_merge(a, b):
     """Décision de fusion pour deux fiches (hors lien Wikidata). Renvoie (bool, distance, similarité)."""
     if a.get("wd") and b.get("wd") and a["wd"] != b["wd"]:
         return False, None, None
-    if a["src"] == b["src"] and a["src"] != "osm":
+    if a["src"] == b["src"] and a["src"] not in SELF_MERGE:
         return False, None, None  # une même source officielle ne se duplique pas elle-même
     d = haversine_m(a["lat"], a["lon"], b["lat"], b["lon"])
     if d > radius_for(a, b):
         return False, d, None
     s = best_similarity(a, b)
-    if numbers_conflict(a, b):
+    if numbers_conflict(a, b) or suffix_conflict(a, b):
         return False, d, s
+    if s < 0.95 and d > 250 and a["c"][0] != b["c"][0]:
+        return False, d, s  # nom seulement inclus, loin, catégories différentes : point de vue dans une réserve…
     if s < 0.95 and not compatible(a, b) and d > 60:
         return False, d, s  # noms seulement proches et catégories sans rapport : prudence
     if s < 0.95 and single_token_names(a, b) and d > 150:
         return False, d, s
     if a["src"] == b["src"]:
-        # Deux objets OSM : même famille exigée (une plaine de jeux dans un parc reste distincte), et nom identique
+        # Deux objets OSM (ou DATAtourisme) : même famille exigée (une plaine de jeux dans un parc reste distincte), et nom identique
         # ou très proches (contrôle manuel : docs/DEDUP_AUDIT.md).
         same = _family(a["c"][0]) == _family(b["c"][0])
         return (same and s >= 0.80 and (s >= 0.95 or d <= 100)), d, s
@@ -167,7 +189,7 @@ def popularity(members):
     links = max([m.get("_links", 0) for m in members] + [0])
     s_links = min(1.0, math.log(1 + links) / math.log(1 + 25))
     srcs = set(m["src"] for m in members)
-    official = 1.0 if ("tvl" in srcs or "vbx" in srcs) else 0.0
+    official = 1.0 if srcs & OFFICIAL else 0.0
     has_wp = 1.0 if any(m.get("wp") for m in members) else 0.0
     has_web = 1.0 if any(m.get("web") for m in members) else 0.0
     cats = set(c for m in members for c in m["c"])
@@ -216,9 +238,9 @@ def merge_group(members, country):
     if len(cats) > 1 and cats[0] == "attraction":
         cats = cats[1:] + ["attraction"]
     rec = {"id": rid, "n": n, "c": cats[:3], "lat": first["lat"], "lon": first["lon"]}
-    # Descriptions : source officielle d'abord (TVL), puis Wikidata (courte), puis OSM.
+    # Descriptions : sources officielles d'abord, puis Wikidata (courte), puis OSM.
     desc = {}
-    for src in ("tvl", "wd", "osm"):
+    for src in ("tvl", "lft", "dt", "wd", "osm"):
         for m in ms:
             if m["src"] != src:
                 continue

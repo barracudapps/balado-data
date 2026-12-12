@@ -1,0 +1,29 @@
+{
+  "country": "LU",
+  "wikidata": "Q32",
+  "name": {
+    "fr": "Luxembourg",
+    "nl": "Luxemburg",
+    "en": "Luxembourg",
+    "de": "Luxemburg"
+  },
+  "bbox": [
+    49.44,
+    5.73,
+    50.19,
+    6.53
+  ],
+  "center": [
+    49.78,
+    6.09
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/luxembourg/luxembourg-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd",
+    "lft"
+  ],
+  "min_places": 1000,
+  "alerts": "meteolux"
+}

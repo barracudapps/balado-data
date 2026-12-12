@@ -36,7 +36,7 @@ def finalize_place(rec):
     return {k: v for k, v in rec.items() if not k.startswith("_")}
 
 
-def publish(country_cfg, places, events, out_dir, stats):
+def publish(country_cfg, places, events, out_dir, stats, updated=None):
     cc = country_cfg["country"]
     size = country_cfg["zone_size_deg"]
     base = os.path.join(out_dir, "v%d" % FORMAT_VERSION)
@@ -76,10 +76,26 @@ def publish(country_cfg, places, events, out_dir, stats):
         "zones": zlist,
     }
     write_json(os.path.join(cdir, "manifest.json"), manifest)
-    write_json(os.path.join(cdir, "sources.json"), sources_document(stats.get("records_by_source", {})))
+    write_json(os.path.join(cdir, "sources.json"), sources_document(stats.get("records_by_source", {}), country_cfg, updated))
     write_json(os.path.join(base, "categories.json"), categories_document())
+    # countries.json : réécrit par assemble.py avec tous les pays ; ici, le pays seul (run local).
     countries_path = os.path.join(base, "countries.json")
-    write_json(countries_path, {"v": FORMAT_VERSION, "countries": [
-        {"id": cc, "name": country_cfg["name"], "bbox": country_cfg["bbox"], "center": country_cfg["center"],
-         "manifest": "%s/manifest.json" % cc}]})
+    if not os.path.exists(countries_path):
+        write_json(countries_path, countries_document([country_cfg]))
     return manifest
+
+
+def country_entry(cfg, manifest=None):
+    e = {"id": cfg["country"], "name": cfg["name"], "bbox": cfg["bbox"], "center": cfg["center"],
+         "manifest": "%s/manifest.json" % cfg["country"]}
+    if manifest:
+        e["version"] = manifest.get("version")
+        e["places"] = manifest.get("counts", {}).get("places")
+        e["events"] = manifest.get("counts", {}).get("events")
+        e["bytes"] = sum(z.get("p_bytes", 0) + z.get("e_bytes", 0) for z in manifest.get("zones", []))
+    return e
+
+
+def countries_document(cfgs, manifests=None):
+    manifests = manifests or {}
+    return {"v": FORMAT_VERSION, "countries": [country_entry(c, manifests.get(c["country"])) for c in cfgs]}

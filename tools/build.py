@@ -10,6 +10,7 @@ Python 3.9 compatible. Dépendance externe : osmium-tool (brew install osmium-to
 """
 import argparse
 import collections
+import datetime
 import json
 import os
 import sys
@@ -17,7 +18,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from balado_data import dedup, publish, src_ods, src_osm, src_tvl, src_wikidata  # noqa: E402
+from balado_data import borders, dedup, publish, src_dt, src_lft, src_ods, src_osm, src_rce, src_tvl, src_wikidata  # noqa: E402
 from balado_data.sources import SOURCES  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,51 +41,104 @@ def main(argv=None):
     ap.add_argument("--skip", default="", help="sources à ignorer, séparées par des virgules")
     ap.add_argument("--pbf", help="extrait .osm.pbf déjà téléchargé")
     ap.add_argument("--audit", help="écrit le journal des fusions (JSON) pour vérification manuelle")
-    ap.add_argument("--min-places", type=int, default=0, help="échoue si moins de fiches (garde-fou CI)")
+    ap.add_argument("--min-places", type=int, default=None, help="échoue si moins de fiches (garde-fou CI ; "
+                    "par défaut min_places du fichier de config)")
+    ap.add_argument("--bbox", help="minLat,minLon,maxLat,maxLon : échantillon régional (test local, avec --pbf)")
+    ap.add_argument("--keep-pbf", action="store_true", help="garde l'extrait OSM téléchargé (tests locaux)")
     args = ap.parse_args(argv)
     cfg = load_config(args.country)
     skip = set(s for s in args.skip.split(",") if s)
+    if args.bbox:
+        cfg["bbox"] = [float(x) for x in args.bbox.split(",")]
+        cfg["min_places"] = 0
     for s in cfg["sources"]:
         if s not in SOURCES:
             raise SystemExit("source %s absente du registre sources.py" % s)
     os.makedirs(args.work, exist_ok=True)
     t0 = time.time()
+    timings = {}
+    updated = {}
+    today = datetime.date.today().isoformat()
+
+    def step(name, t):
+        timings[name] = round(time.time() - t, 1)
+        log("  [%s : %.0f s]" % (name, timings[name]))
+
     raw = []
     if "osm" not in skip:
+        t = time.time()
         log("OSM : extrait %s" % cfg["osm_extract"])
         pbf = args.pbf or src_osm.download_extract(cfg["osm_extract"], os.path.join(args.work, "country.osm.pbf"))
+        step("osm_download", t)
+        t = time.time()
         osm = src_osm.extract(pbf, os.path.join(args.work, "osm"))
+        if not args.pbf and not args.keep_pbf:
+            os.remove(pbf)  # disque des runners limité : l'extrait (jusqu'à 5 Go) part dès qu'il est filtré
         log("  osm : %d objets retenus" % len(osm))
         raw.extend(osm)
+        updated["osm"] = today
+        step("osm_filter", t)
     if "wd" not in skip:
+        t = time.time()
         log("Wikidata")
-        wd = src_wikidata.fetch(cfg["wikidata"], cfg["bbox"], log=log)
+        wd = src_wikidata.fetch(cfg["wikidata"], cfg["bbox"], log=log, tiled_classes=cfg.get("wd_tiled", []))
         raw.extend(wd.values())
         linked = src_wikidata.fetch_linked([r for r in raw if r["src"] == "osm"], wd, log=log)
         log("  wikidata liés depuis OSM : %d" % len(linked))
         raw.extend(linked.values())
+        updated["wd"] = today
+        step("wikidata", t)
     if "tvl" not in skip and "tvl" in cfg["sources"]:
         log("Toerisme Vlaanderen")
         raw.extend(src_tvl.fetch(log=log).values())
+        updated["tvl"] = today
     if "vbx" not in skip and "vbx" in cfg["sources"]:
         log("visit.brussels")
         raw.extend(src_ods.fetch_visitbrussels(log=log).values())
+        updated["vbx"] = today
     events_raw = []
     if "adeps" not in skip and "adeps" in cfg["sources"]:
         log("Points Verts ADEPS")
         events_raw.extend(src_ods.fetch_points_verts(log=log))
+        updated["adeps"] = today
+    if "dt" not in skip and "dt" in cfg["sources"]:
+        t = time.time()
+        log("DATAtourisme")
+        places_dt, updated["dt"] = src_dt.fetch_places(args.work, log=log)
+        raw.extend(places_dt.values())
+        evs, _ = src_dt.fetch_events(args.work, horizon_days=cfg.get("events_horizon_days", 120), log=log)
+        events_raw.extend(evs)
+        step("datatourisme", t)
+    if "lft" not in skip and "lft" in cfg["sources"]:
+        log("Luxembourg for Tourism")
+        places_lft, updated["lft"] = src_lft.fetch(args.work, log=log)
+        raw.extend(places_lft.values())
+    if "rce" not in skip and "rce" in cfg["sources"]:
+        log("RCE – Musea in Nederland")
+        places_rce, updated["rce"] = src_rce.fetch(log=log)
+        raw.extend(places_rce.values())
 
-    # Fiches hors du pays (bbox) écartées : la bbox déborde, le filtre fin est fait par la source.
+    # Fiches hors de la bbox écartées ; l'attribution fine à un seul pays se fait après la fusion (borders.py), pour
+    # que les doublons de part et d'autre d'une frontière soient d'abord fusionnés.
     bbox = cfg["bbox"]
     raw = [r for r in raw if bbox[0] <= r["lat"] <= bbox[2] and bbox[1] <= r["lon"] <= bbox[3]]
     raw_by_source = collections.Counter(r["src"] for r in raw)
     log("Déduplication de %d fiches brutes %s" % (len(raw), dict(raw_by_source)))
+    t = time.time()
     groups, merges = dedup.group(raw)
+    step("dedup", t)
+    t = time.time()
     places = []
+    outside = 0
     for g in groups:
         rec = dedup.merge_group([raw[i] for i in g], cfg["country"])
-        if rec:
-            places.append(publish.finalize_place(rec))
+        if not rec:
+            continue
+        if borders.country_at(rec["lat"], rec["lon"]) != cfg["country"]:
+            outside += 1  # publiée par le pays voisin
+            continue
+        places.append(publish.finalize_place(rec))
+    log("  %d fiches attribuées à un pays voisin" % outside)
     # Identifiants uniques (garde-fou) : un doublon d'id trahirait une fusion manquée sur le même objet Wikidata.
     seen = {}
     uniq = []
@@ -96,10 +150,13 @@ def main(argv=None):
     places = uniq
     events = []
     for e in events_raw:
+        if borders.country_at(e["lat"], e["lon"]) != cfg["country"]:
+            continue
         ev = {k: v for k, v in e.items() if k not in ("src", "sid")}
         ev["id"] = "%s:%s:%s" % (cfg["country"].lower(), e["src"], e["sid"])
         ev["s"] = [e["src"]]
         events.append(ev)
+    step("merge_assign", t)
 
     by_source = collections.Counter(s for p in places for s in p["s"])
     by_source.update(e["s"][0] for e in events)
@@ -114,7 +171,8 @@ def main(argv=None):
         "merges": {"wikidata": sum(1 for m in merges if m[2] == "wikidata"),
                    "near": sum(1 for m in merges if m[2] == "near")},
     }
-    manifest = publish.publish(cfg, places, events, args.out, stats)
+    stats["timings_s"] = timings
+    manifest = publish.publish(cfg, places, events, args.out, stats, updated)
     if args.audit:
         audit = []
         for i, j, kind, d, s in merges:
@@ -127,8 +185,9 @@ def main(argv=None):
             json.dump(audit, f, ensure_ascii=False, indent=1)
     log(json.dumps(stats, ensure_ascii=False, indent=1))
     log("Zones : %d, durée %.0f s" % (len(manifest["zones"]), time.time() - t0))
-    if len(places) < args.min_places:
-        raise SystemExit("Trop peu de fiches (%d < %d) : publication refusée" % (len(places), args.min_places))
+    min_places = args.min_places if args.min_places is not None else cfg.get("min_places", 0)
+    if len(places) < min_places:
+        raise SystemExit("Trop peu de fiches (%d < %d) : publication refusée" % (len(places), min_places))
 
 
 if __name__ == "__main__":

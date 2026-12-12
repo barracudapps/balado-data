@@ -1,10 +1,31 @@
 {
   "country": "BE",
   "wikidata": "Q31",
-  "name": {"fr": "Belgique", "nl": "België", "en": "Belgium", "de": "Belgien"},
-  "bbox": [49.49, 2.54, 51.51, 6.41],
-  "center": [50.64, 4.67],
-  "osm_extract": "https://download.geofabrik.de/europe/belgium-latest.osm.pbf",
+  "name": {
+    "fr": "Belgique",
+    "nl": "België",
+    "en": "Belgium",
+    "de": "Belgien"
+  },
+  "bbox": [
+    49.49,
+    2.54,
+    51.51,
+    6.41
+  ],
+  "center": [
+    50.64,
+    4.67
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/belgium/belgium-latest.osm.pbf",
   "zone_size_deg": 0.25,
-  "sources": ["osm", "wd", "tvl", "vbx", "adeps"]
+  "sources": [
+    "osm",
+    "wd",
+    "tvl",
+    "vbx",
+    "adeps"
+  ],
+  "min_places": 20000,
+  "alerts": "irm"
 }

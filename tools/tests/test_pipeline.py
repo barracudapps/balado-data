@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from balado_data import dedup, publish, src_osm  # noqa: E402
+from balado_data import borders, dedup, publish, src_dt, src_lft, src_osm  # noqa: E402
 from balado_data.common import name_similarity, norm_name  # noqa: E402
 from balado_data.taxonomy import CATEGORIES, tier_for  # noqa: E402
 
@@ -98,6 +98,109 @@ class DedupTest(unittest.TestCase):
         lo = dedup.popularity([rec("osm", "n", "x", 0, 0)])
         self.assertGreaterEqual(hi, 0.75)
         self.assertEqual(lo, 0.0)
+
+
+class CountryDedupTest(unittest.TestCase):
+    """Cas réels relevés dans les runs FR, DE, NL et LU (docs/DEDUP_AUDIT.md)."""
+
+    def test_fr_datatourisme_and_osm_merge(self):
+        recs = [rec("osm", "w1", "Château de Chambord", 47.6161, 1.5170, cat="castle"),
+                rec("dt", "u1", "Château de Chambord", 47.6157, 1.5172, cat="castle")]
+        groups, _ = dedup.group(recs)
+        self.assertEqual(len(groups), 1)
+        out = dedup.merge_group(recs, "FR")
+        self.assertEqual(out["s"], ["osm", "dt"])
+
+    def test_fr_two_datatourisme_offices_same_place(self):
+        # Deux offices de tourisme décrivent le même musée.
+        recs = [rec("dt", "u1", "Musée de la Mine", 50.4, 3.5), rec("dt", "u2", "Musée de la mine", 50.4002, 3.5001)]
+        self.assertEqual(len(dedup.group(recs)[0]), 1)
+
+    def test_fr_church_and_calvary_kept_apart(self):
+        recs = [rec("dt", "u1", "Église Saint-Martin", 48.0, 2.0, cat="religious"),
+                rec("dt", "u2", "Calvaire Saint-Martin", 48.0003, 2.0003, cat="heritage")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
+    def test_de_schloss_names(self):
+        recs = [rec("osm", "w1", "Schloss Neuschwanstein", 47.5576, 10.7498, cat="castle"),
+                rec("wd", "Q4176", "Schloss Neuschwanstein", 47.5575, 10.7498, cat="castle", wd="Q4176")]
+        self.assertEqual(len(dedup.group(recs)[0]), 1)
+
+    def test_de_numbered_bunkers_apart(self):
+        recs = [rec("osm", "n1", "Bunker 1", 51.0, 7.0, cat="memorial"), rec("osm", "n2", "Bunker 2", 51.0003, 7.0, cat="memorial")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
+    def test_nl_mill_with_and_without_prefix(self):
+        recs = [rec("osm", "n1", "De Adriaan", 52.3846, 4.6420, cat="mill"),
+                rec("rce", "2011", "Molen De Adriaan", 52.3847, 4.6421)]
+        # Musée (RCE) et moulin (OSM) : catégories voisines (patrimoine/culture), nom inclus, 10 m -> même lieu.
+        self.assertEqual(len(dedup.group(recs)[0]), 1)
+
+    def test_nl_rce_never_merges_with_itself(self):
+        recs = [rec("rce", "a", "Museum Het Valkhof", 51.85, 5.87), rec("rce", "b", "Museum Het Valkhof", 51.8501, 5.87)]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
+    def test_lu_multilingual_names(self):
+        recs = [rec("lft", "6012", "Musée de la Draperie", 49.9071, 5.9311),
+                rec("osm", "w9", "Tuchwebermuseum", 49.9072, 5.9312)]
+        recs[0]["n"]["de"] = "Tuchwebermuseum"
+        self.assertEqual(len(dedup.group(recs)[0]), 1)
+
+    def test_lu_zone_letters_apart(self):
+        recs = [rec("osm", "a1", "Fensterdall Zone A", 49.80, 6.30, cat="nature"),
+                rec("osm", "a2", "Fensterdall Zone B", 49.8016, 6.30, cat="nature")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
+    def test_lu_viewpoint_inside_reserve_apart(self):
+        recs = [rec("osm", "n1", "Giele Botter", 49.53, 5.93, cat="viewpoint"),
+                rec("lft", "7860", "Réserve naturelle Prënzebierg - Giele Botter", 49.5342, 5.93, cat="nature")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
+    def test_official_sources_raise_popularity(self):
+        for src in ("tvl", "dt", "lft", "rce"):
+            self.assertGreater(dedup.popularity([rec(src, "x", "x", 0, 0)]), 0.0, src)
+
+
+class BordersTest(unittest.TestCase):
+    def test_capitals(self):
+        for (lat, lon), cc in [((50.85, 4.35), "BE"), ((48.85, 2.35), "FR"), ((52.37, 4.90), "NL"),
+                               ((49.61, 6.13), "LU"), ((52.52, 13.40), "DE")]:
+            self.assertEqual(borders.country_at(lat, lon), cc)
+
+    def test_coast_snaps_to_nearest(self):
+        self.assertEqual(borders.country_at(51.23, 2.90), "BE")  # digue d'Ostende
+        self.assertIsNone(borders.country_at(51.6, 2.0))  # mer du Nord
+
+    def test_partition_is_exclusive(self):
+        # Un point frontalier n'appartient qu'à un seul pays : pas de doublon entre deux jobs.
+        for lat, lon in [(51.44, 4.93), (50.76, 6.02), (49.55, 5.80), (50.31, 6.40), (49.47, 6.37)]:
+            self.assertIn(borders.country_at(lat, lon), ("BE", "NL", "DE", "LU", "FR"))
+
+
+class SourceParsingTest(unittest.TestCase):
+    def test_dt_classes(self):
+        row = {"Categories_de_POI": "https://www.datatourisme.fr/ontology/core#Museum|"
+                                    "https://www.datatourisme.fr/ontology/core#CulturalSite|http://schema.org/Place"}
+        self.assertEqual(src_dt._first(src_dt.PLACE_MAP, src_dt._classes(row)), "museum")
+
+    def test_dt_name_and_web(self):
+        self.assertEqual(src_dt._name("MUSÉE DE LA MINE"), "Musée de la mine")
+        self.assertEqual(src_dt._name("Musée Hergé"), "Musée Hergé")
+        self.assertEqual(src_dt._web("Office#0102030405|#mailto:a@b.fr<>https://x.fr/"), "https://x.fr/")
+        self.assertIsNone(src_dt._web("Jean Dupont#jean@exemple.fr#0601020304"))
+
+    def test_dt_long_period_is_not_an_event(self):
+        import datetime
+        ps = src_dt._periods("2026-01-02<->2026-12-31|2026-12-20<->2026-12-20")
+        self.assertEqual(len(ps), 2)
+        self.assertTrue(any((b - a).days > src_dt.MAX_SPAN_DAYS for a, b in ps))
+        self.assertEqual(ps[1][0], datetime.date(2026, 12, 20))
+
+    def test_lft_categories(self):
+        self.assertEqual(src_lft._cat("museums", "x"), "museum")
+        self.assertEqual(src_lft._cat("various1", "Minigolf Clervaux"), "minigolf")
+        self.assertIsNone(src_lft._cat("hotel", "x"))
+        self.assertIsNone(src_lft._cat("hiking", "x"))
 
 
 class TaxonomyTest(unittest.TestCase):

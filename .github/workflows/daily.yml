@@ -1,10 +1,15 @@
 name: daily-data
 
-# Chaque jour : récupère les sources ouvertes, normalise, déduplique et publie les JSON sur GitHub Pages.
+# Chaque jour : récupère les sources ouvertes de chaque pays (un job par pays), normalise, déduplique, assemble
+# puis publie les JSON sur GitHub Pages. Un pays en échec garde sa version en ligne (tools/assemble.py).
 on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
+    inputs:
+      countries:
+        description: "Pays à reconstruire (les autres gardent leur version en ligne)"
+        default: "BE,FR,LU,DE,NL"
 
 permissions:
   contents: read
@@ -16,30 +21,74 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - name: Install osmium-tool
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
       - name: Unit tests
         run: python3 -m unittest discover -s tools/tests
-      - name: Build Belgium
-        run: python3 tools/build.py --country BE --out site --work "$RUNNER_TEMP/work" --min-places 20000 --audit "$RUNNER_TEMP/audit.json"
-      - name: Static index
-        run: cp tools/site/index.html site/index.html && touch site/.nojekyll
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    # Limite GitHub : 6 h par job. La France et l'Allemagne (extraits de 5 Go) prennent le plus de temps.
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        country: [BE, FR, LU, DE, NL]
+    steps:
+      - uses: actions/checkout@v4
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
+      - name: Free disk space (large extracts)
+        if: (matrix.country == 'FR' || matrix.country == 'DE') && contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - name: Install osmium-tool
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - name: Build ${{ matrix.country }}
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
+        run: |
+          /usr/bin/time -v python3 tools/build.py --country ${{ matrix.country }} --out "site-${{ matrix.country }}" \
+            --work "$RUNNER_TEMP/work" --audit "$RUNNER_TEMP/audit-${{ matrix.country }}.json" 2>&1 | tee build.log
+          grep -E "Maximum resident|Elapsed" build.log || true
+          df -h /
       - uses: actions/upload-artifact@v4
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
         with:
-          name: merge-audit
-          path: ${{ runner.temp }}/audit.json
+          name: merge-audit-${{ matrix.country }}
+          path: ${{ runner.temp }}/audit-${{ matrix.country }}.json
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL', matrix.country)
+        with:
+          name: site-${{ matrix.country }}
+          path: site-${{ matrix.country }}
+          retention-days: 2
+
+  assemble:
+    needs: build
+    if: always() && needs.test.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: site-*
+          path: artifacts
+      - name: Assemble site (failed countries keep their online version)
+        run: python3 tools/assemble.py --artifacts artifacts --out site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
 
   deploy:
-    needs: build
+    needs: assemble
     runs-on: ubuntu-latest
     environment:
       name: github-pages

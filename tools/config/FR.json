@@ -1,0 +1,35 @@
+{
+  "country": "FR",
+  "wikidata": "Q142",
+  "name": {
+    "fr": "France",
+    "nl": "Frankrijk",
+    "en": "France",
+    "de": "Frankreich"
+  },
+  "bbox": [
+    41.3,
+    -5.3,
+    51.15,
+    9.65
+  ],
+  "center": [
+    46.6,
+    2.4
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/france/france-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd",
+    "dt"
+  ],
+  "wd_tiled": [
+    "Q16970",
+    "Q4989906",
+    "Q5003624",
+    "Q22698"
+  ],
+  "min_places": 100000,
+  "alerts": null
+}
