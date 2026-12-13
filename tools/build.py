@@ -20,7 +20,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from balado_data import borders, dedup, publish, src_dt, src_lft, src_ods, src_osm, src_rce, src_tvl, src_wikidata  # noqa: E402
+from balado_data import borders, dedup, publish, roads, trails, src_dt, src_lft, src_ods, src_osm, src_rce, src_tvl, src_wikidata  # noqa: E402
 from balado_data.sources import SOURCES  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -110,6 +110,7 @@ def main(argv=None):
         log("  [%s : %.0f s]" % (name, timings[name]))
 
     raw = []
+    extras = {}
     if "osm" not in skip:
         t = time.time()
         log("OSM : extrait %s" % cfg["osm_extract"])
@@ -118,12 +119,26 @@ def main(argv=None):
         step("osm_download", t)
         t = time.time()
         osm = src_osm.extract(pbf, os.path.join(args.work, "osm"))
+        step("osm_filter", t)
+        # graphe routier et itinéraires balisés (« Sur la route », « Itinéraires découverte »), depuis le même extrait ;
+        # un échec ici n'empêche jamais la publication des lieux
+        if "extras" not in skip:
+            extras_dir = os.path.join(args.out, "v%d" % publish.FORMAT_VERSION, args.country)
+            for name, mod in (("roads", roads), ("trails", trails)):
+                t = time.time()
+                try:
+                    info = mod.build(args.country, pbf, extras_dir, os.path.join(args.work, name), today)
+                    extras[name] = info
+                    log("  %s : %s" % (name, json.dumps(info)))
+                except Exception as e:  # noqa: BLE001
+                    log("  %s : échec (%s), publié sans" % (name, e))
+                step(name, t)
+            t = time.time()
         if not args.pbf and not args.keep_pbf:
             os.remove(pbf)  # disque des runners limité : l'extrait (jusqu'à 5 Go) part dès qu'il est filtré
         log("  osm : %d objets retenus" % len(osm))
         raw.extend(osm)
         updated["osm"] = today
-        step("osm_filter", t)
     if "wd" not in skip:
         t = time.time()
         log("Wikidata")
@@ -224,7 +239,7 @@ def main(argv=None):
                    "near": sum(1 for m in merges if m[2] == "near")},
     }
     stats["timings_s"] = timings
-    manifest = publish.publish(cfg, places, events, args.out, stats, updated)
+    manifest = publish.publish(cfg, places, events, args.out, stats, updated, extras)
     if args.audit:
         audit = []
         for i, j, kind, d, s in merges:

@@ -31,7 +31,7 @@
   ],
   "min_places": 100000,
   "alerts": "dwd",
-  "wd_budget_min": 200,
+  "wd_budget_min": 240,
   "osm_extract_fallback": [
     "https://download.geofabrik.de/europe/germany/germany-latest.osm.pbf",
     "https://download.openstreetmap.fr/extracts/europe/germany-latest.osm.pbf"

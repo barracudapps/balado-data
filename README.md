@@ -21,6 +21,8 @@ Le dépôt de l'app reste privé.
 | `v1/<CC>/sources.json` | Licence, attribution et date de mise à jour de chaque source du pays. L'écran « Sources » de l'app affiche ce fichier. |
 | `v1/<CC>/places/<zone>.json.gz` | Fiches des lieux d'une zone. Une zone est un carré de 0,25° de côté. |
 | `v1/<CC>/events/<zone>.json.gz` | Événements des 120 prochains jours dans la zone. |
+| `v1/<CC>/roads.json.gz` | Squelette du réseau routier principal (autoroutes, voies rapides, routes principales) et aires d'autoroute, pour calculer un trajet sur l'appareil. Listé dans `manifest.json` › `extras` avec son sha256. |
+| `v1/<CC>/trails.json.gz` | Itinéraires balisés nommés (promenades, vélo, VTT) et réseau cyclable à points-nœuds. Listé dans `extras`. |
 
 Chaque fiche appartient à un seul pays (frontières Natural Earth, `tools/config/borders.json`).
 

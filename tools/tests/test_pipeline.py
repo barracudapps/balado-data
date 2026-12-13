@@ -260,6 +260,19 @@ class WikidataCacheTest(unittest.TestCase):
         self.assertEqual(r["_links"], 12)
         self.assertEqual(r["img"], "x.jpg")
 
+    def test_uncached_entities_first(self):
+        items = {q: {"src": "wd", "sid": q, "wd": q, "n": {}, "c": ["castle"], "lat": 50.0, "lon": 4.0}
+                 for q in ("Q1", "Q2", "Q3")}
+        cache = {"entities": {"Q1": {"links": 1, "n": {"fr": "A"}}, "Q2": {"links": 1, "n": {"fr": "B"}}}}
+        seen = []
+        orig = src_wikidata.http_json
+        src_wikidata.http_json = lambda url, params=None, **kw: seen.append(params["ids"]) or {"entities": {}}
+        try:
+            src_wikidata._enrich(items, lambda m: None, cache=cache)
+        finally:
+            src_wikidata.http_json = orig
+        self.assertTrue(seen[0].startswith("Q3"))
+
     def test_class_failure_uses_previous_run(self):
         cache = {"classes": {cls: [] for cls, _ in src_wikidata.CLASSES}, "entities": {}}
         cache["classes"]["Q33506"] = [{"item": {"value": "http://www.wikidata.org/entity/Q9"},

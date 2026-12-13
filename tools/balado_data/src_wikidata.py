@@ -129,7 +129,9 @@ def _enrich(items, log, budget=None, cache=None, claims=False):
     ou tout ce qui reste quand le budget est épuisé, reprend le cache du run précédent."""
     budget = budget or Budget()
     ents = cache.setdefault("entities", {}) if cache is not None else {}
-    ids = sorted(items)
+    # Entités absentes du cache d'abord : si le budget s'épuise, les runs suivants complètent le reste (au lieu de
+    # redemander chaque jour les mêmes premières entités).
+    ids = sorted(items, key=lambda q: (q in ents, q))
     fresh, cached, missing = 0, 0, 0
     t_start = time.time()
     for k in range(0, len(ids), 50):

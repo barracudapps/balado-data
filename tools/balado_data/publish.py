@@ -36,7 +36,7 @@ def finalize_place(rec):
     return {k: v for k, v in rec.items() if not k.startswith("_")}
 
 
-def publish(country_cfg, places, events, out_dir, stats, updated=None):
+def publish(country_cfg, places, events, out_dir, stats, updated=None, extras=None):
     cc = country_cfg["country"]
     size = country_cfg["zone_size_deg"]
     base = os.path.join(out_dir, "v%d" % FORMAT_VERSION)
@@ -75,6 +75,15 @@ def publish(country_cfg, places, events, out_dir, stats, updated=None):
         "counts": stats,
         "zones": zlist,
     }
+    # fichiers complémentaires (graphe routier, itinéraires), déjà écrits dans le dossier du pays par build.py
+    ext = {}
+    for name in sorted(extras or {}):
+        path = os.path.join(cdir, name + ".json.gz")
+        if os.path.exists(path):
+            ext[name] = {"path": name + ".json.gz", "bytes": os.path.getsize(path), "sha256": sha256_file(path)}
+            ext[name].update({k: v for k, v in extras[name].items() if k not in ("bytes",) and isinstance(v, (int, float))})
+    if ext:
+        manifest["extras"] = ext
     write_json(os.path.join(cdir, "manifest.json"), manifest)
     write_json(os.path.join(cdir, "sources.json"), sources_document(stats.get("records_by_source", {}), country_cfg, updated))
     write_json(os.path.join(base, "categories.json"), categories_document())
