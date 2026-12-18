@@ -112,6 +112,8 @@ def read_opl(path):
                     if not rest:
                         continue
                     x, _, y = rest.partition("y")
+                    if not x or not y:  # nœud absent de l'extrait (--ignore-missing-nodes)
+                        continue
                     refs.append((int(nid), float(y), float(x)))
                 ways.append((tags, refs))
     return ways, nodes
@@ -299,7 +301,10 @@ def extract(pbf, work_dir, classes=DEFAULT_CLASSES):
     opl = os.path.join(work_dir, "roads.opl")
     subprocess.check_call(["osmium", "tags-filter", "--overwrite", "-o", filt, pbf,
                            "w/highway=" + ",".join(classes), "nw/highway=services,rest_area"])
-    subprocess.check_call(["osmium", "add-locations-to-ways", "--overwrite", "-f", "opl", "-o", opl, filt])
+    # --ignore-missing-nodes : les extraits du miroir OpenStreetMap France (secours) ne sont pas complets aux
+    # frontières (chemins coupés) ; sans cette option, osmium échoue (Espagne et Royaume-Uni, run du 2026-12-18)
+    subprocess.check_call(["osmium", "add-locations-to-ways", "--ignore-missing-nodes", "--overwrite", "-f", "opl",
+                           "-o", opl, filt])
     os.remove(filt)
     return opl
 
