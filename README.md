@@ -15,9 +15,9 @@ Le dépôt de l'app reste privé.
 
 | Chemin | Contenu |
 |---|---|
-| `v1/countries.json` | Pays disponibles : Belgique, France, Luxembourg, Allemagne, Pays-Bas (version, nombre de fiches, taille). |
+| `v1/countries.json` | Pays disponibles : Belgique, France, Luxembourg, Allemagne, Pays-Bas, puis (depuis décembre 2026) Suisse, Autriche, Italie, Espagne (péninsule et Baléares), Portugal (continent), Royaume-Uni et Danemark (version, nombre de fiches, taille, fuseau s'il diffère de Bruxelles). |
 | `v1/categories.json` | Catégories avec leurs valeurs par défaut : intérieur ou extérieur, intensité, âges, coût, durée, sensibilité à la météo. Paliers de popularité. |
-| `v1/<CC>/manifest.json` | Pour chaque pays (`BE`, `FR`, `LU`, `DE`, `NL`) : version du jeu, zones (bbox, nombre de fiches, octets, sha256), comptes par source et par catégorie, durées des étapes. |
+| `v1/<CC>/manifest.json` | Pour chaque pays (`BE`, `FR`, `LU`, `DE`, `NL`, `CH`, `AT`, `IT`, `ES`, `PT`, `GB`, `DK`) : version du jeu, zones (bbox, nombre de fiches, octets, sha256), comptes par source et par catégorie, durées des étapes. |
 | `v1/<CC>/sources.json` | Licence, attribution et date de mise à jour de chaque source du pays. L'écran « Sources » de l'app affiche ce fichier. |
 | `v1/<CC>/places/<zone>.json.gz` | Fiches des lieux d'une zone. Une zone est un carré de 0,25° de côté. |
 | `v1/<CC>/events/<zone>.json.gz` | Événements des 120 prochains jours dans la zone. |

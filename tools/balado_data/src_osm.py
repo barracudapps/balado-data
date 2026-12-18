@@ -255,7 +255,7 @@ def extract(pbf_path, work_dir):
                 wp = t["wikipedia"]
                 if ":" in wp:
                     lang, title = wp.split(":", 1)
-                    if lang in ("fr", "nl", "en", "de"):
+                    if lang in ("fr", "nl", "en", "de", "it", "es"):
                         rec["wp"] = {lang: title}
             # Taille de l'objet : un grand parc ou un château pèsent plus qu'un banc (signal de popularité faible).
             rec["_area"] = 1 if feat["geometry"]["type"] != "Point" else 0

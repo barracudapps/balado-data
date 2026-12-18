@@ -143,6 +143,7 @@ def main(argv=None):
         t = time.time()
         log("Wikidata")
         budget = src_wikidata.Budget(cfg.get("wd_budget_min", 120) * 60)
+        src_wikidata.LOCAL_LANGS = tuple(cfg.get("wd_local_langs", []))
         wd_cache = load_cache(args.wd_cache)
         wd = src_wikidata.fetch(cfg["wikidata"], cfg["bbox"], log=log, tiled_classes=cfg.get("wd_tiled", []),
                                 budget=budget, cache=wd_cache)

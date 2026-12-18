@@ -1,0 +1,42 @@
+{
+  "country": "CH",
+  "wikidata": "Q39",
+  "name": {
+    "fr": "Suisse",
+    "nl": "Zwitserland",
+    "en": "Switzerland",
+    "de": "Schweiz",
+    "it": "Svizzera",
+    "es": "Suiza"
+  },
+  "bbox": [
+    45.81,
+    5.95,
+    47.81,
+    10.5
+  ],
+  "center": [
+    46.8,
+    8.23
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/switzerland-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd"
+  ],
+  "wd_tiled": [
+    "Q16970"
+  ],
+  "min_places": 8000,
+  "alerts": null,
+  "wd_budget_min": 150,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/switzerland-latest.osm.pbf"
+  ],
+  "wd_local_langs": [
+    "de",
+    "fr",
+    "it"
+  ]
+}

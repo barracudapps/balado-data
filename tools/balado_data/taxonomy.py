@@ -149,6 +149,43 @@ TIERS = {
     "gem": {"fr": "Pépite cachée", "nl": "Verborgen parel", "en": "Hidden gem", "de": "Geheimtipp"},
 }
 
+
+# 1.5.0 : libellés italiens et espagnols (langues d'interface ajoutées), fusionnés dans les dictionnaires ci-dessus.
+_IT_ES = {
+    "museum": ("Museo", "Museo"), "gallery": ("Galleria d'arte", "Galería de arte"),
+    "science": ("Scienza e scoperta", "Ciencia y descubrimiento"), "castle": ("Castello", "Castillo"),
+    "heritage": ("Patrimonio", "Patrimonio"), "religious": ("Edificio religioso", "Edificio religioso"),
+    "ruins": ("Rovine", "Ruinas"), "memorial": ("Memoriale", "Memorial"), "mill": ("Mulino", "Molino"),
+    "tower": ("Torre e belvedere", "Torre y mirador"), "artwork": ("Arte pubblica", "Arte público"),
+    "theatre": ("Teatro", "Teatro"), "cinema": ("Cinema", "Cine"), "arts_centre": ("Centro culturale", "Centro cultural"),
+    "planetarium": ("Planetario", "Planetario"), "viewpoint": ("Punto panoramico", "Mirador"), "park": ("Parco", "Parque"),
+    "garden": ("Giardino", "Jardín"), "nature": ("Riserva naturale", "Reserva natural"), "waterfall": ("Cascata", "Cascada"),
+    "cave": ("Grotta", "Cueva"), "beach": ("Spiaggia", "Playa"), "picnic": ("Area picnic", "Zona de pícnic"),
+    "zoo": ("Zoo e parco faunistico", "Zoo y parque de animales"), "aquarium": ("Acquario", "Acuario"),
+    "theme_park": ("Parco divertimenti", "Parque de atracciones"), "playground": ("Parco giochi", "Parque infantil"),
+    "farm": ("Fattoria didattica", "Granja escuela"), "water_park": ("Parco acquatico", "Parque acuático"),
+    "attraction": ("Attrazione", "Atracción"), "swimming": ("Piscina", "Piscina"),
+    "swim_outdoor": ("Balneazione", "Baño al aire libre"), "climbing": ("Arrampicata", "Escalada"),
+    "trampoline": ("Trampoline park", "Parque de camas elásticas"), "ice_rink": ("Pista di pattinaggio", "Pista de hielo"),
+    "minigolf": ("Minigolf", "Minigolf"), "escape_game": ("Escape room", "Escape room"), "bowling": ("Bowling", "Bolera"),
+    "riding": ("Equitazione", "Equitación"), "brewery": ("Birrificio artigianale", "Cervecería artesanal"),
+    "market": ("Mercato", "Mercado"), "ev_walk": ("Camminata guidata", "Marcha guiada"),
+    "ev_festival": ("Festival e feste", "Festival y fiesta"), "ev_concert": ("Concerto", "Concierto"),
+    "ev_show": ("Spettacolo", "Espectáculo"), "ev_expo": ("Mostra", "Exposición"),
+    "ev_market": ("Mercato e mercatino", "Mercado y rastro"), "ev_kids": ("Attività per bambini", "Actividad infantil"),
+    "ev_sport": ("Evento sportivo", "Evento deportivo"), "ev_other": ("Evento", "Evento"),
+    # groupes
+    "g:culture": ("Cultura", "Cultura"), "g:nature": ("Natura", "Naturaleza"), "g:family": ("In famiglia", "En familia"),
+    "g:sport": ("Sport", "Deporte"), "g:leisure": ("Tempo libero", "Ocio"), "g:food": ("Sapori", "Sabores"),
+    "g:event": ("Eventi", "Agenda"),
+    # paliers
+    "t:must": ("Imperdibile", "Imprescindible"), "t:popular": ("Popolare", "Popular"),
+    "t:local": ("Angolo del posto", "Rincón local"), "t:gem": ("Gemma nascosta", "Joya escondida"),
+}
+for _k, (_it, _es) in _IT_ES.items():
+    _d = GROUP_LABELS[_k[2:]] if _k.startswith("g:") else TIERS[_k[2:]] if _k.startswith("t:") else CATEGORIES[_k]["l"]
+    _d["it"], _d["es"] = _it, _es
+
 # « Pépite cachée » : peu connue (pop < 0,40) mais digne d'un détour.
 # - NATURE_GEMS : coins naturels ou insolites, pépites même sans notoriété mesurable ;
 # - GEM_CATEGORIES : pépites seulement avec un minimum de notoriété (pop >= 0,10 : fiche Wikidata, base officielle…).

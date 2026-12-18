@@ -74,6 +74,12 @@ CLASSES = [
 MIN_LINKS = {"Q174782": 8}
 
 LANGS = ("fr", "nl", "en", "de")
+# Titres Wikipédia gardés (1.5.0 : italien et espagnol, langues d'interface ajoutées ; beaucoup de lieux italiens ou
+# espagnols n'ont un article que dans la langue du pays). Libellés et descriptions restent en 4 langues (poids).
+WP_LANGS = LANGS + ("it", "es")
+# Langues locales du pays (config `wd_local_langs`, 1.5.0 : da, it, es, pt…) : le libellé dans la langue du pays sert de
+# nom local (`_`) aux fiches Wikidata sans nom OSM ; réglé par build.py.
+LOCAL_LANGS = ()
 
 # Requête légère par classe ; libellés, descriptions et titres Wikipédia viennent ensuite de wbgetentities.
 QUERY = """
@@ -120,7 +126,8 @@ def _apply_cached(rec, c):
 
 
 def _remember(rec, ents):
-    ents[rec["sid"]] = {"links": rec.get("_links", 0), "n": {k: v for k, v in rec.get("n", {}).items() if k != "_"},
+    ents[rec["sid"]] = {"links": rec.get("_links", 0),
+                        "n": {k: v for k, v in rec.get("n", {}).items() if k != "_" or LOCAL_LANGS},
                         "d": rec.get("d") or {}, "wp": rec.get("wp") or {}, "img": rec.get("img"), "web": rec.get("web")}
 
 
@@ -140,10 +147,10 @@ def _enrich(items, log, budget=None, cache=None, claims=False):
         if not budget.over():
             props = "labels|descriptions|sitelinks" + ("|claims" if claims else "")
             params = {"action": "wbgetentities", "ids": "|".join(batch), "format": "json", "props": props,
-                      "languages": "|".join(LANGS + ("mul",)), "maxlag": "5"}
+                      "languages": "|".join(LANGS + tuple(LOCAL_LANGS) + ("mul",)), "maxlag": "5"}
             if not claims:
                 # objets des requêtes par classe : leur nombre de liens vient déjà de WDQS (wikibase:sitelinks)
-                params["sitefilter"] = "|".join(l + "wiki" for l in LANGS)
+                params["sitefilter"] = "|".join(l + "wiki" for l in WP_LANGS)
             for attempt in range(6):
                 try:
                     res = http_json(WB_API, params=params, timeout=60, retries=3)
@@ -187,9 +194,14 @@ def _enrich(items, log, budget=None, cache=None, claims=False):
                 dv = (ent.get("descriptions") or {}).get(lang)
                 if dv:
                     rec.setdefault("d", {})[lang] = dv["value"][:200]
+            for lang in WP_LANGS:
                 sl = links.get(lang + "wiki")
                 if sl:
                     rec.setdefault("wp", {})[lang] = sl["title"]
+            for lang in LOCAL_LANGS:
+                lv = (ent.get("labels") or {}).get(lang)
+                if lv and "_" not in rec["n"]:
+                    rec["n"]["_"] = lv["value"]
             mul = (ent.get("labels") or {}).get("mul")
             if mul and not rec["n"]:
                 rec["n"]["_"] = mul["value"]  # libellé « toutes langues » quand aucune des 4 langues n'existe

@@ -1,0 +1,41 @@
+{
+  "country": "PT",
+  "wikidata": "Q45",
+  "name": {
+    "fr": "Portugal",
+    "nl": "Portugal",
+    "en": "Portugal",
+    "de": "Portugal",
+    "it": "Portogallo",
+    "es": "Portugal"
+  },
+  "bbox": [
+    36.9,
+    -9.6,
+    42.16,
+    -6.18
+  ],
+  "center": [
+    39.6,
+    -8.0
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/portugal-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd"
+  ],
+  "wd_tiled": [
+    "Q16970"
+  ],
+  "min_places": 6000,
+  "alerts": null,
+  "wd_budget_min": 120,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/portugal-latest.osm.pbf"
+  ],
+  "tz": "Europe/Lisbon",
+  "wd_local_langs": [
+    "pt"
+  ]
+}

@@ -96,12 +96,16 @@ def haversine_m(lat1, lon1, lat2, lon2):
     return 2 * EARTH_R * math.asin(math.sqrt(a))
 
 
-# Mots vides retirés avant comparaison de noms (FR, NL, EN, DE).
+# Mots vides retirés avant comparaison de noms (FR, NL, EN, DE, IT, ES, PT, DA).
 _STOP = set(
     """le la les l de du des d et a au aux en sur sous un une
     de het een van der den en op te in t
     the of and at on
-    der die das dem den des und am im zum zur von""".split()
+    der die das dem den des und am im zum zur von
+    il lo gli i di del della dei delle degli e al ai alla nel nella da
+    el los las y o del al
+    os as do da dos das e no na
+    og af til ved""".split()
 )
 
 

@@ -97,6 +97,8 @@ def publish(country_cfg, places, events, out_dir, stats, updated=None, extras=No
 def country_entry(cfg, manifest=None):
     e = {"id": cfg["country"], "name": cfg["name"], "bbox": cfg["bbox"], "center": cfg["center"],
          "manifest": "%s/manifest.json" % cfg["country"]}
+    if cfg.get("tz"):
+        e["tz"] = cfg["tz"]  # fuseau s'il diffère de Europe/Brussels (Royaume-Uni, Portugal)
     if manifest:
         e["version"] = manifest.get("version")
         e["places"] = manifest.get("counts", {}).get("places")

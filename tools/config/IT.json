@@ -1,0 +1,43 @@
+{
+  "country": "IT",
+  "wikidata": "Q38",
+  "name": {
+    "fr": "Italie",
+    "nl": "Italië",
+    "en": "Italy",
+    "de": "Italien",
+    "it": "Italia",
+    "es": "Italia"
+  },
+  "bbox": [
+    35.48,
+    6.62,
+    47.1,
+    18.53
+  ],
+  "center": [
+    42.8,
+    12.5
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/italy-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd"
+  ],
+  "wd_tiled": [
+    "Q16970",
+    "Q4989906",
+    "Q5003624",
+    "Q22698"
+  ],
+  "min_places": 50000,
+  "alerts": null,
+  "wd_budget_min": 230,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/italy-latest.osm.pbf"
+  ],
+  "wd_local_langs": [
+    "it"
+  ]
+}

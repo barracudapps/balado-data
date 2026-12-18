@@ -1,0 +1,41 @@
+{
+  "country": "AT",
+  "wikidata": "Q40",
+  "name": {
+    "fr": "Autriche",
+    "nl": "Oostenrijk",
+    "en": "Austria",
+    "de": "Österreich",
+    "it": "Austria",
+    "es": "Austria"
+  },
+  "bbox": [
+    46.37,
+    9.53,
+    49.02,
+    17.17
+  ],
+  "center": [
+    47.6,
+    13.6
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/austria-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd"
+  ],
+  "wd_tiled": [
+    "Q16970",
+    "Q4989906"
+  ],
+  "min_places": 10000,
+  "alerts": null,
+  "wd_budget_min": 180,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/austria-latest.osm.pbf"
+  ],
+  "wd_local_langs": [
+    "de"
+  ]
+}

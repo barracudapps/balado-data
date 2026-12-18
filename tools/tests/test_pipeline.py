@@ -213,6 +213,32 @@ class BordersTest(unittest.TestCase):
                                ((49.61, 6.13), "LU"), ((52.52, 13.40), "DE")]:
             self.assertEqual(borders.country_at(lat, lon), cc)
 
+    def test_new_countries_1_5(self):
+        # 1.5.0 : Vatican et Saint-Marin publiés avec l'Italie, Irlande du Nord avec le Royaume-Uni, Gibraltar et
+        # l'Irlande écartés (non couverts).
+        for (lat, lon), cc in [((46.95, 7.45), "CH"), ((48.21, 16.37), "AT"), ((41.89, 12.49), "IT"),
+                               ((41.9029, 12.4534), "IT"), ((43.94, 12.45), "IT"), ((40.42, -3.70), "ES"),
+                               ((39.57, 2.65), "ES"), ((38.72, -9.14), "PT"), ((51.50, -0.12), "GB"),
+                               ((54.60, -5.93), "GB"), ((55.68, 12.57), "DK"), ((36.14, -5.35), "GI"),
+                               ((53.35, -6.26), "IE")]:
+            self.assertEqual(borders.country_at(lat, lon), cc, (lat, lon))
+
+    def test_every_config_is_valid(self):
+        import json
+        import os
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config")
+        from balado_data.sources import SOURCES
+        for fn in sorted(os.listdir(here)):
+            if fn == "borders.json":
+                continue
+            cfg = json.load(open(os.path.join(here, fn), encoding="utf-8"))
+            self.assertEqual(fn, cfg["country"] + ".json")
+            self.assertEqual(set(cfg["name"]), {"fr", "nl", "en", "de", "it", "es"}, fn)
+            for s in cfg["sources"]:
+                self.assertIn(s, SOURCES, fn)
+            la, lo = cfg["center"]
+            self.assertEqual(borders.country_at(la, lo), cfg["country"], fn)
+
     def test_coast_snaps_to_nearest(self):
         self.assertEqual(borders.country_at(51.23, 2.90), "BE")  # digue d'Ostende
         self.assertIsNone(borders.country_at(51.6, 2.0))  # mer du Nord
@@ -288,7 +314,7 @@ class TaxonomyTest(unittest.TestCase):
         for cid, c in CATEGORIES.items():
             for k in ("g", "io", "int", "age", "cost", "dur", "wx", "l"):
                 self.assertIn(k, c, cid)
-            self.assertEqual(set(c["l"]), {"fr", "nl", "en", "de"}, cid)
+            self.assertEqual(set(c["l"]), {"fr", "nl", "en", "de", "it", "es"}, cid)
             self.assertIn(c["io"], ("i", "o", "m"))
 
     def test_tiers(self):

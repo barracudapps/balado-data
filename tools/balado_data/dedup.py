@@ -67,7 +67,12 @@ def suffix_conflict(a, b):
 # fusionnent que s'ils sont presque au même endroit (contrôle manuel FR, docs/DEDUP_AUDIT.md).
 GENERIC = set("""aire jeux|aire pique nique|ouvrage|parc|jardin|eglise|chapelle|calvaire|lavoir|fontaine|croix|monument morts|
 point vue|belvedere|kerk|kapel|speeltuin|speelplaats|molen|kirche|kapelle|spielplatz|aussichtspunkt|denkmal|
-playground|park|church|chapel|viewpoint|memorial|museum|musee|chateau|kasteel|schloss|burg""".replace("\n", "").split("|"))
+playground|park|church|chapel|viewpoint|memorial|museum|musee|chateau|kasteel|schloss|burg|
+chiesa|cappella|parco|giardino|belvedere|museo|castello|fontana|parco giochi|monumento caduti|
+iglesia|capilla|ermita|parque|jardin|mirador|castillo|fuente|parque infantil|
+igreja|capela|parque|jardim|miradouro|museu|castelo|fonte|parque infantil|
+kirke|kapel|legeplads|udsigtspunkt|slot|mindesmaerke|
+war memorial|village hall|parish church""".replace("\n", "").split("|"))
 
 
 # Catégories « satellites » : une aire de jeux ou de pique-nique porte souvent le nom du parc, du château ou du point de

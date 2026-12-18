@@ -1,0 +1,40 @@
+{
+  "country": "DK",
+  "wikidata": "Q35",
+  "name": {
+    "fr": "Danemark",
+    "nl": "Denemarken",
+    "en": "Denmark",
+    "de": "Dänemark",
+    "it": "Danimarca",
+    "es": "Dinamarca"
+  },
+  "bbox": [
+    54.55,
+    8.07,
+    57.76,
+    15.2
+  ],
+  "center": [
+    56.0,
+    10.0
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/denmark-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd"
+  ],
+  "wd_tiled": [
+    "Q16970"
+  ],
+  "min_places": 5000,
+  "alerts": null,
+  "wd_budget_min": 120,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/denmark-latest.osm.pbf"
+  ],
+  "wd_local_langs": [
+    "da"
+  ]
+}

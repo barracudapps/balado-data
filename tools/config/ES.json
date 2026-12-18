@@ -1,0 +1,43 @@
+{
+  "country": "ES",
+  "wikidata": "Q29",
+  "name": {
+    "fr": "Espagne",
+    "nl": "Spanje",
+    "en": "Spain",
+    "de": "Spanien",
+    "it": "Spagna",
+    "es": "España"
+  },
+  "bbox": [
+    35.95,
+    -9.4,
+    43.8,
+    4.4
+  ],
+  "center": [
+    40.2,
+    -3.7
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/spain-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd"
+  ],
+  "wd_tiled": [
+    "Q16970",
+    "Q4989906",
+    "Q5003624",
+    "Q22698"
+  ],
+  "min_places": 40000,
+  "alerts": null,
+  "wd_budget_min": 210,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/spain-latest.osm.pbf"
+  ],
+  "wd_local_langs": [
+    "es"
+  ]
+}

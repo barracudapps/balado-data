@@ -1,0 +1,44 @@
+{
+  "country": "GB",
+  "wikidata": "Q145",
+  "name": {
+    "fr": "Royaume-Uni",
+    "nl": "Verenigd Koninkrijk",
+    "en": "United Kingdom",
+    "de": "Vereinigtes Königreich",
+    "it": "Regno Unito",
+    "es": "Reino Unido"
+  },
+  "bbox": [
+    49.86,
+    -8.7,
+    60.9,
+    1.8
+  ],
+  "center": [
+    54.0,
+    -2.5
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd"
+  ],
+  "wd_tiled": [
+    "Q16970",
+    "Q4989906",
+    "Q5003624",
+    "Q22698"
+  ],
+  "min_places": 40000,
+  "alerts": null,
+  "wd_budget_min": 220,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/united_kingdom-latest.osm.pbf"
+  ],
+  "tz": "Europe/London",
+  "wd_local_langs": [
+    "en"
+  ]
+}
