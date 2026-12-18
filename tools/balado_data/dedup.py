@@ -45,7 +45,9 @@ def numbers_conflict(a, b):
     return bool(na and nb and not (na & nb))
 
 
-_SUFFIX = re.compile(r"(?:^|[\s\-–(])([a-z]|i{1,3}|iv|v|vi{1,3}|nord|sud|est|ouest|north|south|east|west|noord|zuid|"
+# chiffres romains complets (« Karinhöhle XIII » et « XVIII », contrôle manuel AT 1.5.0)
+_ROMAN = r"(?=[ivxlcdm])m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})"
+_SUFFIX = re.compile(r"(?:^|[\s\-–(])([a-z]|" + _ROMAN + r"|nord|sud|est|ouest|north|south|east|west|noord|zuid|"
                      r"oost|süd|ost|nord-est|nord-ouest|sud-est|sud-ouest)\)?$")
 
 

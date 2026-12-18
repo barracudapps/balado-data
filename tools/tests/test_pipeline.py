@@ -202,6 +202,11 @@ class CountryDedupTest(unittest.TestCase):
                 rec("osm", "n2", "Steine an der Grenze", 49.2006, 7.0, cat="artwork")]
         self.assertEqual(len(dedup.group(recs)[0]), 2)
 
+    def test_roman_numerals_apart(self):
+        recs = [rec("osm", "n1", "Karinhöhle XIII", 47.7, 15.0, cat="cave"),
+                rec("osm", "n2", "Karinhöhle XVIII", 47.7008, 15.0, cat="cave")]
+        self.assertEqual(len(dedup.group(recs)[0]), 2)
+
     def test_official_sources_raise_popularity(self):
         for src in ("tvl", "dt", "lft", "rce"):
             self.assertGreater(dedup.popularity([rec(src, "x", "x", 0, 0)]), 0.0, src)
