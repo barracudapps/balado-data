@@ -13,7 +13,7 @@ import datetime
 import math
 import os
 
-from .common import sha256_file, write_json
+from .common import boxes_of, sha256_file, union_box, write_json
 from .sources import sources_document
 from .taxonomy import categories_document, tier_for
 
@@ -71,7 +71,7 @@ def publish(country_cfg, places, events, out_dir, stats, updated=None, extras=No
         "generated": now.isoformat() + "Z",
         "version": now.strftime("%Y%m%d"),
         "zone_size_deg": size,
-        "bbox": country_cfg["bbox"],
+        "bbox": union_box(boxes_of(country_cfg)),
         "counts": stats,
         "zones": zlist,
     }
@@ -95,10 +95,12 @@ def publish(country_cfg, places, events, out_dir, stats, updated=None, extras=No
 
 
 def country_entry(cfg, manifest=None):
-    e = {"id": cfg["country"], "name": cfg["name"], "bbox": cfg["bbox"], "center": cfg["center"],
+    e = {"id": cfg["country"], "name": cfg["name"], "bbox": union_box(boxes_of(cfg)), "center": cfg["center"],
          "manifest": "%s/manifest.json" % cfg["country"]}
     if cfg.get("tz"):
-        e["tz"] = cfg["tz"]  # fuseau s'il diffère de Europe/Brussels (Royaume-Uni, Portugal)
+        e["tz"] = cfg["tz"]  # fuseau s'il diffère de Europe/Brussels (Royaume-Uni, Portugal, Irlande)
+    if cfg.get("tz_islands"):
+        e["tz_islands"] = cfg["tz_islands"]  # 1.6.0 : [{bbox, tz}] Canaries, Açores
     if manifest:
         e["version"] = manifest.get("version")
         e["places"] = manifest.get("counts", {}).get("places")

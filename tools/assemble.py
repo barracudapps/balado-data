@@ -25,7 +25,7 @@ from balado_data.publish import FORMAT_VERSION, countries_document  # noqa: E402
 from balado_data.taxonomy import categories_document  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ORDER = ["BE", "FR", "LU", "DE", "NL", "CH", "AT", "IT", "ES", "PT", "GB", "DK"]
+ORDER = ["BE", "FR", "LU", "DE", "NL", "CH", "AT", "IT", "ES", "PT", "GB", "DK", "IE"]
 
 
 def log(msg):

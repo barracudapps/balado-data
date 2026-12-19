@@ -191,6 +191,22 @@ def download_extract(url, dest, fallbacks=(), log=print):
             log("  extrait indisponible sur %s (%s), essai du miroir suivant" % (u, e.returncode))
 
 
+def merge_extras(pbf, extras, work_dir, log=print):
+    """Télécharge les extraits complémentaires d'un pays (`osm_extra_extracts` : [{url, fallback}]) et les fusionne
+    avec l'extrait principal (osmium merge, entrées triées comme celles de Geofabrik). Renvoie le chemin fusionné."""
+    parts = [pbf]
+    for i, ex in enumerate(extras):
+        log("OSM : extrait complémentaire %s" % ex["url"])
+        parts.append(download_extract(ex["url"], os.path.join(work_dir, "extra%d.osm.pbf" % i), ex.get("fallback", []),
+                                      log=log))
+    merged = os.path.join(work_dir, "merged.osm.pbf")
+    subprocess.check_call(["osmium", "merge", "--overwrite", "-o", merged] + parts)
+    for p in parts:
+        os.remove(p)
+    os.rename(merged, pbf)
+    return pbf
+
+
 def _download_one(url, dest):
     """Télécharge l'extrait du pays s'il n'est pas déjà là (curl : reprise et suivi des redirections).
     osmium tags-filter lit l'extrait en flux (mémoire faible) mais en deux passes (objets référencés par les chemins

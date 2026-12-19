@@ -1,0 +1,41 @@
+{
+  "country": "IE",
+  "wikidata": "Q27",
+  "name": {
+    "fr": "Irlande",
+    "nl": "Ierland",
+    "en": "Ireland",
+    "de": "Irland",
+    "it": "Irlanda",
+    "es": "Irlanda"
+  },
+  "bbox": [
+    51.38,
+    -10.7,
+    55.45,
+    -5.95
+  ],
+  "center": [
+    53.35,
+    -7.7
+  ],
+  "osm_extract": "https://download.geofabrik.de/europe/ireland-and-northern-ireland-latest.osm.pbf",
+  "zone_size_deg": 0.25,
+  "sources": [
+    "osm",
+    "wd"
+  ],
+  "wd_tiled": [
+    "Q16970"
+  ],
+  "min_places": 5000,
+  "alerts": null,
+  "wd_budget_min": 120,
+  "osm_extract_fallback": [
+    "https://download.openstreetmap.fr/extracts/europe/ireland-latest.osm.pbf"
+  ],
+  "tz": "Europe/Dublin",
+  "wd_local_langs": [
+    "en"
+  ]
+}

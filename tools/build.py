@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from balado_data import borders, dedup, publish, roads, trails, src_dt, src_lft, src_ods, src_osm, src_rce, src_tvl, src_wikidata  # noqa: E402
 from balado_data.sources import SOURCES  # noqa: E402
+from balado_data.common import boxes_of, in_boxes  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -95,6 +96,7 @@ def main(argv=None):
     skip = set(s for s in args.skip.split(",") if s)
     if args.bbox:
         cfg["bbox"] = [float(x) for x in args.bbox.split(",")]
+        cfg.pop("bbox_extra", None)
         cfg["min_places"] = 0
     for s in cfg["sources"]:
         if s not in SOURCES:
@@ -116,6 +118,10 @@ def main(argv=None):
         log("OSM : extrait %s" % cfg["osm_extract"])
         pbf = args.pbf or src_osm.download_extract(cfg["osm_extract"], os.path.join(args.work, "country.osm.pbf"),
                                                    cfg.get("osm_extract_fallback", []), log=log)
+        # extraits complémentaires (1.6.0 : les Canaries, absentes de l'extrait Geofabrik de l'Espagne), fusionnés
+        # avec osmium merge : lieux, graphe routier et itinéraires en sortent comme pour le continent
+        if not args.pbf and cfg.get("osm_extra_extracts"):
+            pbf = src_osm.merge_extras(pbf, cfg["osm_extra_extracts"], args.work, log=log)
         step("osm_download", t)
         t = time.time()
         osm = src_osm.extract(pbf, os.path.join(args.work, "osm"))
@@ -145,7 +151,7 @@ def main(argv=None):
         budget = src_wikidata.Budget(cfg.get("wd_budget_min", 120) * 60)
         src_wikidata.LOCAL_LANGS = tuple(cfg.get("wd_local_langs", []))
         wd_cache = load_cache(args.wd_cache)
-        wd = src_wikidata.fetch(cfg["wikidata"], cfg["bbox"], log=log, tiled_classes=cfg.get("wd_tiled", []),
+        wd = src_wikidata.fetch(cfg["wikidata"], boxes_of(cfg), log=log, tiled_classes=cfg.get("wd_tiled", []),
                                 budget=budget, cache=wd_cache)
         raw.extend(wd.values())
         linked = src_wikidata.fetch_linked([r for r in raw if r["src"] == "osm"], wd, log=log, budget=budget,
@@ -188,8 +194,8 @@ def main(argv=None):
 
     # Fiches hors de la bbox écartées ; l'attribution fine à un seul pays se fait après la fusion (borders.py), pour
     # que les doublons de part et d'autre d'une frontière soient d'abord fusionnés.
-    bbox = cfg["bbox"]
-    raw = [r for r in raw if bbox[0] <= r["lat"] <= bbox[2] and bbox[1] <= r["lon"] <= bbox[3]]
+    boxes = boxes_of(cfg)
+    raw = [r for r in raw if in_boxes(r["lat"], r["lon"], boxes)]
     raw_by_source = collections.Counter(r["src"] for r in raw)
     log("Déduplication de %d fiches brutes %s" % (len(raw), dict(raw_by_source)))
     t = time.time()

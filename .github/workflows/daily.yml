@@ -9,7 +9,7 @@ on:
     inputs:
       countries:
         description: "Pays à reconstruire (les autres gardent leur version en ligne)"
-        default: "BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK"
+        default: "BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK,IE"
 
 permissions:
   contents: read
@@ -37,30 +37,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        country: [BE, FR, LU, DE, NL, CH, AT, IT, ES, PT, GB, DK]
+        country: [BE, FR, LU, DE, NL, CH, AT, IT, ES, PT, GB, DK, IE]
     steps:
       - uses: actions/checkout@v4
-        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK', matrix.country)
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK,IE', matrix.country)
       - name: Free disk space (large extracts)
-        if: contains('FR,DE,IT,GB,ES', matrix.country) && contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK', matrix.country)
+        if: contains('FR,DE,IT,GB,ES', matrix.country) && contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK,IE', matrix.country)
         run: |
           df -h /
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h /
       - name: Install osmium-tool
-        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK', matrix.country)
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK,IE', matrix.country)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
       # Cache Wikidata d'un run à l'autre : une classe ou un lot en échec (API lente depuis les runners) reprend la
       # valeur de la veille, et le budget de temps par pays (wd_budget_min) protège la limite de 6 h.
       - name: Restore Wikidata cache
-        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK', matrix.country)
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK,IE', matrix.country)
         uses: actions/cache/restore@v4
         with:
           path: wd-cache-${{ matrix.country }}.json.gz
           key: wd-${{ matrix.country }}-${{ github.run_id }}
           restore-keys: wd-${{ matrix.country }}-
       - name: Build ${{ matrix.country }}
-        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK', matrix.country)
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK,IE', matrix.country)
         shell: bash
         run: |
           set -o pipefail
@@ -72,19 +72,19 @@ jobs:
           free -m
           df -h /
       - name: Save Wikidata cache
-        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK', matrix.country)
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK,IE', matrix.country)
         uses: actions/cache/save@v4
         with:
           path: wd-cache-${{ matrix.country }}.json.gz
           key: wd-${{ matrix.country }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
-        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK', matrix.country)
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK,IE', matrix.country)
         with:
           name: merge-audit-${{ matrix.country }}
           path: ${{ runner.temp }}/audit-${{ matrix.country }}.json
           retention-days: 7
       - uses: actions/upload-artifact@v4
-        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK', matrix.country)
+        if: contains(github.event.inputs.countries || 'BE,FR,LU,DE,NL,CH,AT,IT,ES,PT,GB,DK,IE', matrix.country)
         with:
           name: site-${{ matrix.country }}
           path: site-${{ matrix.country }}

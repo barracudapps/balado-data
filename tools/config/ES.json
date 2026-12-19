@@ -39,5 +39,32 @@
   ],
   "wd_local_langs": [
     "es"
+  ],
+  "bbox_extra": [
+    [
+      27.55,
+      -18.25,
+      29.5,
+      -13.3
+    ]
+  ],
+  "osm_extra_extracts": [
+    {
+      "url": "https://download.geofabrik.de/africa/canary-islands-latest.osm.pbf",
+      "fallback": [
+        "https://download.openstreetmap.fr/extracts/africa/spain/canarias-latest.osm.pbf"
+      ]
+    }
+  ],
+  "tz_islands": [
+    {
+      "bbox": [
+        27.55,
+        -18.25,
+        29.5,
+        -13.3
+      ],
+      "tz": "Atlantic/Canary"
+    }
   ]
 }

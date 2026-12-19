@@ -228,6 +228,31 @@ class BordersTest(unittest.TestCase):
                                ((53.35, -6.26), "IE")]:
             self.assertEqual(borders.country_at(lat, lon), cc, (lat, lon))
 
+    def test_new_zones_1_6(self):
+        # 1.6.0 : Canaries (Espagne), Madère et Açores (Portugal), Irlande ; l'Irlande du Nord reste au Royaume-Uni.
+        for (lat, lon), cc in [((28.46, -16.25), "ES"), ((28.12, -15.43), "ES"), ((29.05, -13.6), "ES"),
+                               ((32.65, -16.91), "PT"), ((37.74, -25.67), "PT"), ((39.45, -31.13), "PT"),
+                               ((53.35, -6.26), "IE"), ((51.90, -8.47), "IE"), ((55.24, -7.0), "IE"),
+                               ((54.60, -5.93), "GB"), ((54.99, -7.32), "GB"), ((54.35, -7.64), "GB")]:
+            self.assertEqual(borders.country_at(lat, lon), cc, (lat, lon))
+
+    def test_island_boxes(self):
+        import json
+        from balado_data.common import boxes_of, in_boxes, union_box
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config")
+        es = json.load(open(os.path.join(here, "ES.json"), encoding="utf-8"))
+        pt = json.load(open(os.path.join(here, "PT.json"), encoding="utf-8"))
+        self.assertTrue(in_boxes(28.46, -16.25, boxes_of(es)))  # Santa Cruz de Tenerife
+        self.assertFalse(in_boxes(28.46, -16.25, [es["bbox"]]))
+        self.assertTrue(in_boxes(32.65, -16.91, boxes_of(pt)))  # Funchal
+        self.assertTrue(in_boxes(37.74, -25.67, boxes_of(pt)))  # Ponta Delgada
+        self.assertFalse(in_boxes(30.0, -20.0, boxes_of(pt)))  # en mer
+        self.assertEqual(union_box(boxes_of(pt))[1], -31.4)
+        # Wikidata : tuiles sur chaque emprise, pas sur l'océan entre elles
+        tiles = [t for b in src_wikidata._boxes(boxes_of(pt)) for t in src_wikidata._tiles(b, 2.0)]
+        self.assertLess(len(tiles), 20)
+        self.assertEqual(src_wikidata._boxes([1, 2, 3, 4]), [[1, 2, 3, 4]])
+
     def test_every_config_is_valid(self):
         import json
         import os
@@ -243,6 +268,10 @@ class BordersTest(unittest.TestCase):
                 self.assertIn(s, SOURCES, fn)
             la, lo = cfg["center"]
             self.assertEqual(borders.country_at(la, lo), cfg["country"], fn)
+            for b in cfg.get("bbox_extra", []):  # îles : leur centre appartient au pays
+                self.assertEqual(borders.country_at((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, max_km=200), cfg["country"], fn)
+            for z in cfg.get("tz_islands", []):
+                self.assertIn(z["bbox"], cfg.get("bbox_extra", []), fn)
 
     def test_coast_snaps_to_nearest(self):
         self.assertEqual(borders.country_at(51.23, 2.90), "BE")  # digue d'Ostende

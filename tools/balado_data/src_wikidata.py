@@ -235,6 +235,11 @@ def _sparql(q):
             time.sleep(min(300, int(wait)) if wait and wait.isdigit() else 30 * (attempt + 1))
 
 
+def _boxes(bbox):
+    """Une emprise [s, w, n, e] ou une liste d'emprises (continent et îles, 1.6.0) → liste d'emprises."""
+    return [bbox] if bbox and not isinstance(bbox[0], (list, tuple)) else list(bbox)
+
+
 def _tiles(bbox, size):
     s, w, n, e = bbox
     out = []
@@ -257,7 +262,7 @@ def _class_bindings(cls, country_qid, bbox, log, tiled=False, budget=None):
         except Exception as e:  # délai dépassé (500) : découpage
             log("  wikidata %s : requête nationale en échec (%s), découpage en tuiles" % (cls, e))
     out, failed = [], 0
-    todo = [(t, 0) for t in _tiles(bbox, TILE_DEG)]
+    todo = [(t, 0) for b in _boxes(bbox) for t in _tiles(b, TILE_DEG)]
     while todo:
         if budget.over():
             failed += len(todo)
@@ -314,7 +319,7 @@ def fetch(country_qid, bbox, log=print, tiled_classes=(), budget=None, cache=Non
             lat, lon = pt
             if int(b["links"]["value"]) < MIN_LINKS.get(cls, 0):
                 continue
-            if not (bbox[0] <= lat <= bbox[2] and bbox[1] <= lon <= bbox[3]):
+            if not any(b[0] <= lat <= b[2] and b[1] <= lon <= b[3] for b in _boxes(bbox)):
                 continue
             rec = items.get(qid)
             if rec is None:

@@ -170,6 +170,19 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def boxes_of(cfg):
+    """Emprises d'un pays : `bbox` (continent) plus `bbox_extra` (îles éloignées : Canaries, Madère, Açores, 1.6.0)."""
+    return [cfg["bbox"]] + [list(b) for b in cfg.get("bbox_extra", [])]
+
+
+def in_boxes(lat, lon, boxes):
+    return any(b[0] <= lat <= b[2] and b[1] <= lon <= b[3] for b in boxes)
+
+
+def union_box(boxes):
+    return [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]
+
+
 def r5(x):
     """Coordonnée arrondie à 5 décimales (~1 m)."""
     return round(float(x), 5)
